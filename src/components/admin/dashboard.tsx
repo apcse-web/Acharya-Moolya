@@ -190,7 +190,7 @@ const EvaluationElementDisplay = ({ element, details }: { element: EvaluationEle
 
 const EvaluationReportChart = ({ evaluation }: { evaluation: EvaluationResult }) => {
     const chartData = useMemo(() => {
-        if (!evaluation) return [];
+        if (!evaluation || !evaluation.classroomCulture || !evaluation.instruction || !evaluation.socioEmotionalSkills) return [];
         return [
             {
                 subject: "Supportive Env.",
@@ -342,7 +342,7 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                             <ScrollArea className="max-h-[80vh] p-1">
                                 <div className="space-y-6 p-6">
                                 
-                                {submission.evaluation && (
+                                {submission.evaluation && submission.evaluation.classroomCulture && submission.evaluation.instruction && submission.evaluation.socioEmotionalSkills ? (
                                 <>
                                 <Card>
                                     <CardHeader><CardTitle className="text-lg font-headline">Overall Summary</CardTitle></CardHeader>
@@ -380,6 +380,13 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                                     </EvaluationArea>
                                 </div>
                                 </>
+                                ) : (
+                                  <Card>
+                                    <CardHeader><CardTitle>Evaluation Incomplete</CardTitle></CardHeader>
+                                    <CardContent>
+                                      <p>The evaluation data is not available or is incomplete.</p>
+                                    </CardContent>
+                                  </Card>
                                 )}
                                 <Card>
                                     <CardHeader><CardTitle className="text-lg font-headline">Transcription</CardTitle></CardHeader>
