@@ -26,16 +26,13 @@ export default function LoginForm() {
 
     // Mock authentication
     setTimeout(() => {
-      if (
-        (role === 'admin' && username === 'admin' && password === 'admin') ||
-        (role === 'teacher' && username === 'teacher' && password === 'teacher')
-      ) {
+      if (username && password) {
         router.push(`/${role}`);
       } else {
         toast({
           variant: 'destructive',
           title: 'Login Failed',
-          description: 'Invalid username, password, or role.',
+          description: 'Please enter a username and password.',
         });
       }
       setIsLoading(false);
@@ -74,7 +71,7 @@ export default function LoginForm() {
           <Input
             id="username"
             type="text"
-            placeholder="teacher / admin"
+            placeholder="Enter any username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
@@ -90,7 +87,7 @@ export default function LoginForm() {
           <Input
             id="password"
             type="password"
-            placeholder="teacher / admin"
+            placeholder="Enter any password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
