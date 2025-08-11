@@ -20,8 +20,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, PlayCircle, FileText, BarChart, Clock } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { Loader2, FileText, BarChart } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import type { Submission } from '@/lib/types';
@@ -56,12 +55,14 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
           title: 'Evaluation Complete',
           description: 'The submission has been successfully evaluated.',
         });
-        // Manually update the submission in the local state
+        
         const updatedSubmission = await getSubmissionById(id);
         if (updatedSubmission) {
-            setSubmissions(currentSubmissions => currentSubmissions.map(s => s.id === id ? updatedSubmission : s));
+            setSubmissions(currentSubmissions =>
+              currentSubmissions.map(s => (s.id === id ? updatedSubmission : s))
+            );
         } else {
-            router.refresh(); // Fallback to server refresh
+            router.refresh();
         }
       }
       setEvaluatingId(null);
