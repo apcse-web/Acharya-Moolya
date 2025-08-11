@@ -1,13 +1,29 @@
+export interface EvaluationElement {
+  score: number;
+  feedback: string;
+}
+
 export interface EvaluationResult {
+  classroomCulture: {
+    supportiveLearningEnvironment: EvaluationElement;
+    positiveBehavioralExpectations: EvaluationElement;
+  };
+  instruction: {
+    lessonFacilitation: EvaluationElement;
+    checksForUnderstanding: EvaluationElement;
+    feedback: EvaluationElement;
+    criticalThinking: EvaluationElement;
+  };
+  socioEmotionalSkills: {
+    autonomy: EvaluationElement;
+    perseverance: EvaluationElement;
+    socialAndCollaborativeSkills: EvaluationElement;
+  };
   overallAssessment: string;
-  parameterBreakdown: string;
   strengths: string;
   areasForImprovement: string;
-  dictionQuality: string;
-  interactionQuality: string;
-  childFriendliness: string;
-  mistakesAndErrors: string;
 }
+
 
 export interface Submission {
   id: string;
