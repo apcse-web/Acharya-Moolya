@@ -3,6 +3,10 @@ export interface EvaluationResult {
   parameterBreakdown: string;
   strengths: string;
   areasForImprovement: string;
+  dictionQuality: string;
+  interactionQuality: string;
+  childFriendliness: string;
+  mistakesAndErrors: string;
 }
 
 export interface Submission {

@@ -20,13 +20,11 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, FileText, BarChart } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Loader2, FileText, BarChart, Mic, MessageCircle, Smile, AlertTriangle } from 'lucide-react';
 
 import type { Submission } from '@/lib/types';
 import { evaluateSubmissionAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { getSubmissionById } from '@/lib/data';
 import ClientFormattedDate from './client-formatted-date';
 
 interface AdminDashboardProps {
@@ -38,17 +36,16 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
   const [isPending, startTransition] = useTransition();
   const [evaluatingId, setEvaluatingId] = useState<string | null>(null);
   const { toast } = useToast();
-  const router = useRouter();
 
   const handleEvaluate = (id: string) => {
     setEvaluatingId(id);
     startTransition(async () => {
       const result = await evaluateSubmissionAction(id);
-      if (result.error) {
+      if (result.error || !result.submission) {
         toast({
           variant: 'destructive',
           title: 'Evaluation Failed',
-          description: result.error,
+          description: result.error || 'Could not retrieve updated submission.',
         });
       } else {
         toast({
@@ -56,14 +53,10 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
           description: 'The submission has been successfully evaluated.',
         });
         
-        const updatedSubmission = await getSubmissionById(id);
-        if (updatedSubmission) {
-            setSubmissions(currentSubmissions =>
-              currentSubmissions.map(s => (s.id === id ? updatedSubmission : s))
-            );
-        } else {
-            router.refresh();
-        }
+        // Update the state with the returned submission data
+        setSubmissions(currentSubmissions =>
+          currentSubmissions.map(s => (s.id === id ? result.submission! : s))
+        );
       }
       setEvaluatingId(null);
     });
@@ -144,10 +137,32 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                                     <CardHeader><CardTitle className="text-lg font-headline">Overall Assessment</CardTitle></CardHeader>
                                     <CardContent><p>{submission.evaluation.overallAssessment}</p></CardContent>
                                 </Card>
+                                
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                    <Card>
+                                        <CardHeader><CardTitle className="text-lg font-headline flex items-center gap-2"><Mic className="h-5 w-5 text-blue-500" /> Diction Quality</CardTitle></CardHeader>
+                                        <CardContent><p>{submission.evaluation.dictionQuality}</p></CardContent>
+                                    </Card>
+                                    <Card>
+                                        <CardHeader><CardTitle className="text-lg font-headline flex items-center gap-2"><MessageCircle className="h-5 w-5 text-purple-500" /> Interaction Quality</CardTitle></CardHeader>
+                                        <CardContent><p>{submission.evaluation.interactionQuality}</p></CardContent>
+                                    </Card>
+                                    <Card>
+                                        <CardHeader><CardTitle className="text-lg font-headline flex items-center gap-2"><Smile className="h-5 w-5 text-pink-500" /> Child Friendliness</CardTitle></CardHeader>
+                                        <CardContent><p>{submission.evaluation.childFriendliness}</p></CardContent>
+                                    </Card>
+                                </div>
+
                                 <Card>
-                                    <CardHeader><CardTitle className="text-lg font-headline">Parameter Breakdown</CardTitle></CardHeader>
+                                    <CardHeader><CardTitle className="text-lg font-headline text-orange-700 flex items-center gap-2"><AlertTriangle className="h-5 w-5"/> Mistakes & Errors</CardTitle></CardHeader>
+                                    <CardContent><p>{submission.evaluation.mistakesAndErrors}</p></CardContent>
+                                </Card>
+
+                                <Card>
+                                    <CardHeader><CardTitle className="text-lg font-headline">Standard Parameter Breakdown</CardTitle></CardHeader>
                                     <CardContent><p>{submission.evaluation.parameterBreakdown}</p></CardContent>
                                 </Card>
+
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <Card>
                                     <CardHeader><CardTitle className="text-lg font-headline text-green-700">Strengths</CardTitle></CardHeader>

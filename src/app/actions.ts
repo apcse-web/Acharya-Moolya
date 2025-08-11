@@ -40,17 +40,19 @@ export async function evaluateSubmissionAction(submissionId: string) {
     await updateSubmission(submissionId, { transcription });
 
     // 2. Evaluate Teaching Quality
-    const qualityParameters = 'Clarity, Engagement, Pace, Enthusiasm, Questioning Skills';
     const evaluation = await evaluateTeachingQuality({
       audioTranscription: transcription,
-      qualityParameters,
     });
 
     // 3. Update submission with evaluation
     await updateSubmission(submissionId, { evaluation, status: 'Evaluated' });
 
     revalidatePath('/admin');
-    return { success: true };
+    
+    // Return the full updated submission to the client
+    const updatedSubmission = await getSubmissionById(submissionId);
+    return { success: true, submission: updatedSubmission };
+
   } catch (error) {
     console.error('Evaluation failed:', error);
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during evaluation.';

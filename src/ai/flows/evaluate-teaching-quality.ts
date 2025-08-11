@@ -15,11 +15,6 @@ const EvaluateTeachingQualityInputSchema = z.object({
   audioTranscription: z
     .string()
     .describe('The transcription of the audio recording of the teaching session.'),
-  qualityParameters: z
-    .string()
-    .describe(
-      'A comma-separated list of parameters to evaluate the teaching quality against, e.g., clarity, engagement, accuracy.'
-    ),
 });
 export type EvaluateTeachingQualityInput = z.infer<typeof EvaluateTeachingQualityInputSchema>;
 
@@ -30,12 +25,16 @@ const EvaluateTeachingQualityOutputSchema = z.object({
   parameterBreakdown: z
     .string()
     .describe(
-      'A breakdown of the teaching quality based on the provided parameters.'
+      'A breakdown of the teaching quality based on the standard parameters (Clarity, Engagement, Pace, Enthusiasm, Questioning Skills).'
     ),
   strengths: z.string().describe('Strengths observed in the teaching session.'),
   areasForImprovement: z
     .string()
     .describe('Areas identified for improvement in the teaching session.'),
+  dictionQuality: z.string().describe('Assessment of the teacher\'s diction and language clarity.'),
+  interactionQuality: z.string().describe('Evaluation of the teacher\'s interaction with the children.'),
+  childFriendliness: z.string().describe('Assessment of the teaching style\'s child-friendliness and use of playful learning.'),
+  mistakesAndErrors: z.string().describe('Specific examples of mistakes or errors made during the session.'),
 });
 export type EvaluateTeachingQualityOutput = z.infer<typeof EvaluateTeachingQualityOutputSchema>;
 
@@ -49,18 +48,25 @@ const prompt = ai.definePrompt({
   name: 'evaluateTeachingQualityPrompt',
   input: {schema: EvaluateTeachingQualityInputSchema},
   output: {schema: EvaluateTeachingQualityOutputSchema},
-  prompt: `You are an AI assistant specializing in evaluating teaching quality based on audio transcriptions.
+  prompt: `You are an AI assistant specializing in evaluating the quality of elementary school teaching based on audio transcriptions.
 
-You will be provided with a transcription of a teaching session and a list of quality parameters.
-Your task is to analyze the transcription and provide a comprehensive evaluation of the teaching quality.
+You will be provided with a transcription of a teaching session. Your task is to analyze the transcription and provide a comprehensive evaluation.
 
-Consider the following parameters:
-{{qualityParameters}}
+Evaluate the following aspects:
+1.  **Standard Parameters**: Assess Clarity, Engagement, Pace, Enthusiasm, and Questioning Skills. Provide a summary in 'parameterBreakdown'.
+2.  **Diction Quality**: Analyze the teacher's clarity of speech, pronunciation, and language.
+3.  **Interaction Quality**: How well does the teacher interact with the students? Is it a two-way conversation?
+4.  **Child Friendliness**: Is the tone and approach suitable for children? Is there evidence of playful learning techniques?
+5.  **Mistakes and Errors**: Pinpoint any specific factual errors, significant grammatical mistakes, or pedagogical missteps. If there are none, state that clearly.
+6.  **Strengths**: Summarize the key strengths of the session.
+7.  **Areas for Improvement**: Provide constructive feedback on what could be improved.
+8.  **Overall Assessment**: Give a final, overall summary of the teaching quality.
+
 
 Transcription:
 {{audioTranscription}}
 
-Provide an overall assessment, a breakdown based on the parameters, strengths, and areas for improvement.
+Provide a detailed and constructive report covering all the points above.
 `,
 });
 
