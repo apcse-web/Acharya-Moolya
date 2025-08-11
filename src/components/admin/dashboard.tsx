@@ -27,6 +27,7 @@ import { useRouter } from 'next/navigation';
 import type { Submission } from '@/lib/types';
 import { evaluateSubmissionAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { getSubmissionById } from '@/lib/data';
 
 interface AdminDashboardProps {
   initialSubmissions: Submission[];
@@ -54,7 +55,13 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
           title: 'Evaluation Complete',
           description: 'The submission has been successfully evaluated.',
         });
-        router.refresh(); // Refetches data from the server
+        // Manually update the submission in the local state
+        const updatedSubmission = await getSubmissionById(id);
+        if (updatedSubmission) {
+            setSubmissions(submissions.map(s => s.id === id ? updatedSubmission : s));
+        } else {
+            router.refresh(); // Fallback to server refresh
+        }
       }
       setEvaluatingId(null);
     });
