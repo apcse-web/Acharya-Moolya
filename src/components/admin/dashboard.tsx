@@ -28,6 +28,7 @@ import type { Submission } from '@/lib/types';
 import { evaluateSubmissionAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { getSubmissionById } from '@/lib/data';
+import ClientFormattedDate from './client-formatted-date';
 
 interface AdminDashboardProps {
   initialSubmissions: Submission[];
@@ -58,7 +59,7 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
         // Manually update the submission in the local state
         const updatedSubmission = await getSubmissionById(id);
         if (updatedSubmission) {
-            setSubmissions(submissions.map(s => s.id === id ? updatedSubmission : s));
+            setSubmissions(currentSubmissions => currentSubmissions.map(s => s.id === id ? updatedSubmission : s));
         } else {
             router.refresh(); // Fallback to server refresh
         }
@@ -92,7 +93,9 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                 submissions.map((submission) => (
                     <TableRow key={submission.id}>
                     <TableCell className="font-medium">{submission.teacherName}</TableCell>
-                    <TableCell>{format(parseISO(submission.submittedAt), 'PPpp')}</TableCell>
+                    <TableCell>
+                      <ClientFormattedDate dateString={submission.submittedAt} />
+                    </TableCell>
                     <TableCell>
                         <audio controls src={submission.audioUrl} className="w-64 h-10" />
                     </TableCell>
@@ -131,7 +134,7 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                                 <div className="space-y-6 p-6">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                                     <p><strong>Teacher:</strong> {submission.teacherName}</p>
-                                    <p><strong>Submitted:</strong> {format(parseISO(submission.submittedAt), 'PPpp')}</p>
+                                    <p><strong>Submitted:</strong> <ClientFormattedDate dateString={submission.submittedAt} /></p>
                                 </div>
                                 
                                 {submission.evaluation && (
