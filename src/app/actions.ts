@@ -11,15 +11,20 @@ export async function addAndEvaluateSubmissionAction(audioDataUri: string, teach
     // 1. Add initial submission record
     const newSubmission = await addSubmission({
       teacherId,
-      audioUrl: audioDataUri,
+      audioUrl: '', // Will be uploaded separately if needed, or stored as data URI
     });
     submissionId = newSubmission.id;
     
+    // In a real app, you'd upload the audio to Supabase Storage and get a URL.
+    // For simplicity here, we'll just store the large data URI directly in the table.
+    // This is not recommended for production due to performance implications.
+    await updateSubmission(submissionId, { audioUrl: audioDataUri });
+
     // Revalidate so the UI shows the "Processing" state immediately
     revalidatePath('/admin');
 
     // 2. Transcribe Audio
-    const { transcription } = await transcribeAudio({ audioDataUri: newSubmission.audioUrl });
+    const { transcription } = await transcribeAudio({ audioDataUri });
 
     if (!transcription) {
       throw new Error('Transcription failed or returned empty.');

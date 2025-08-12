@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import {
@@ -193,15 +193,15 @@ const EvaluationReportChart = ({ evaluation }: { evaluation: EvaluationResult })
     const chartData = useMemo(() => {
         if (!evaluation || !evaluation.classroomCulture || !evaluation.instruction || !evaluation.socioEmotionalSkills) return [];
         return [
-            { subject: "Supportive Env.", score: evaluation.classroomCulture.supportiveLearningEnvironment.score },
-            { subject: "Behavior Exp.", score: evaluation.classroomCulture.positiveBehavioralExpectations.score },
-            { subject: "Facilitation", score: evaluation.instruction.lessonFacilitation.score },
-            { subject: "Understanding", score: evaluation.instruction.checksForUnderstanding.score },
-            { subject: "Feedback", score: evaluation.instruction.feedback.score },
-            { subject: "Crit. Thinking", score: evaluation.instruction.criticalThinking.score },
-            { subject: "Autonomy", score: evaluation.socioEmotionalSkills.autonomy.score },
-            { subject: "Perseverance", score: evaluation.socioEmotionalSkills.perseverance.score },
-            { subject: "Collaboration", score: evaluation.socioEmotionalSkills.socialAndCollaborativeSkills.score },
+            { subject: "Supportive Env.", score: evaluation.classroomCulture.supportiveLearningEnvironment.score, fullMark: 5 },
+            { subject: "Behavior Exp.", score: evaluation.classroomCulture.positiveBehavioralExpectations.score, fullMark: 5 },
+            { subject: "Facilitation", score: evaluation.instruction.lessonFacilitation.score, fullMark: 5 },
+            { subject: "Understanding", score: evaluation.instruction.checksForUnderstanding.score, fullMark: 5 },
+            { subject: "Feedback", score: evaluation.instruction.feedback.score, fullMark: 5 },
+            { subject: "Crit. Thinking", score: evaluation.instruction.criticalThinking.score, fullMark: 5 },
+            { subject: "Autonomy", score: evaluation.socioEmotionalSkills.autonomy.score, fullMark: 5 },
+            { subject: "Perseverance", score: evaluation.socioEmotionalSkills.perseverance.score, fullMark: 5 },
+            { subject: "Collaboration", score: evaluation.socioEmotionalSkills.socialAndCollaborativeSkills.score, fullMark: 5 },
         ]
     }, [evaluation]);
 
@@ -222,9 +222,8 @@ const getStatusBadge = (status: Submission['status']) => {
         case 'Evaluated': return <Badge className="bg-green-100 text-green-800">{status}</Badge>;
         case 'Processing': return <Badge variant="secondary" className="animate-pulse"><Loader2 className="mr-2 h-3 w-3 animate-spin"/>{status}</Badge>;
         case 'Failed': return <Badge variant="destructive">{status}</Badge>;
-        case 'Pending':
         default:
-            return <Badge variant="secondary">{status}</Badge>;
+            return <Badge variant="secondary">{status || 'Pending'}</Badge>;
     }
 }
 
@@ -279,7 +278,7 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
             const elementKey = Object.keys(area.elements).find(key => area.elements[key as keyof typeof area.elements].title === element.title) as keyof EvaluationResult[keyof EvaluationResult];
             
             element.behaviors.forEach(() => {
-                const score = s.evaluation?.[areaKey]?.[elementKey]?.score ?? '';
+                const score = s.evaluation?.[areaKey]?.[elementKey as keyof object]?.score ?? '';
                 evaluationData.push(score);
             });
         });
@@ -287,8 +286,8 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
 
       return [
         s.id,
-        s.teacherId,
-        s.submittedAt,
+        s.teacher_id,
+        s.submitted_at,
         s.status,
         ...evaluationData
       ].join(',');
@@ -335,12 +334,12 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                 ) : (
                   submissions.map((submission) => (
                       <TableRow key={submission.id}>
-                      <TableCell className="font-medium">{submission.teacherId}</TableCell>
+                      <TableCell className="font-medium">{submission.teacher_id}</TableCell>
                       <TableCell>
-                        <ClientFormattedDate dateString={submission.submittedAt} />
+                        <ClientFormattedDate dateString={submission.submitted_at} />
                       </TableCell>
                       <TableCell>
-                          <audio controls src={submission.audioUrl} className="w-64 h-10" />
+                          <audio controls src={submission.audio_url} className="w-64 h-10" />
                       </TableCell>
                       <TableCell>
                         {getStatusBadge(submission.status)}
@@ -357,11 +356,11 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                                 <DialogHeader className="p-6 pb-0">
                                     <DialogTitle className="font-headline text-3xl">Evaluation Report</DialogTitle>
                                     <DialogDescription>
-                                        For {submission.teacherId}, submitted on <ClientFormattedDate dateString={submission.submittedAt} />
+                                        For {submission.teacher_id}, submitted on <ClientFormattedDate dateString={submission.submitted_at} />
                                     </DialogDescription>
                                 </DialogHeader>
                                 <ScrollArea className="max-h-[70vh] p-6 pt-0">
-                                  <div ref={reportRef} className="space-y-6 pt-6">
+                                  <div ref={reportRef} className="space-y-6 pt-6 bg-background text-foreground">
                                     {submission.evaluation && submission.evaluation.classroomCulture && submission.evaluation.instruction && submission.evaluation.socioEmotionalSkills ? (
                                     <>
                                     <Card>
@@ -419,7 +418,7 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                               <DialogFooter className="p-6 border-t">
                                 <Button
                                   variant="default"
-                                  onClick={() => handleDownloadPdf(submission.teacherId)}
+                                  onClick={() => handleDownloadPdf(submission.teacher_id)}
                                   disabled={isDownloadingPdf}
                                 >
                                   {isDownloadingPdf ? (

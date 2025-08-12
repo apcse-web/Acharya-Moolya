@@ -1,3 +1,5 @@
+import type { Database } from './database.types';
+
 export interface EvaluationElement {
   score: number;
   feedback: string;
@@ -25,12 +27,6 @@ export interface EvaluationResult {
 }
 
 
-export interface Submission {
-  id: string;
-  teacherId: string;
-  submittedAt: string;
-  audioUrl: string;
-  status: 'Pending' | 'Processing' | 'Evaluated' | 'Failed';
-  transcription?: string;
+export type Submission = Database['public']['Tables']['submissions']['Row'] & {
   evaluation?: EvaluationResult;
-}
+};

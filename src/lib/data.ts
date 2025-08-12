@@ -1,42 +1,85 @@
+import { supabase } from './supabaseClient';
 import type { Submission } from './types';
 
-// In-memory store for submissions
-let submissions: Submission[] = [];
-
-// This is a workaround to prevent the in-memory store from being reset during hot-reloading in development.
-if (process.env.NODE_ENV === 'development') {
-  if (!(global as any).submissions) {
-    (global as any).submissions = [];
-  }
-  submissions = (global as any).submissions;
-}
+// Converts database row to application-facing Submission type
+const fromDatabaseRow = (row: any): Submission => ({
+  id: row.id,
+  teacherId: row.teacher_id,
+  submittedAt: row.submitted_at,
+  audioUrl: row.audio_url,
+  status: row.status,
+  transcription: row.transcription,
+  evaluation: row.evaluation,
+});
 
 export const getSubmissions = async (): Promise<Submission[]> => {
-  // Return a deep copy to prevent direct mutation
-  return JSON.parse(JSON.stringify(submissions.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())));
+  const { data, error } = await supabase
+    .from('submissions')
+    .select('*')
+    .order('submitted_at', { ascending: false });
+
+  if (error) {
+    console.error('Error fetching submissions:', error);
+    throw error;
+  }
+  
+  return data.map(fromDatabaseRow);
 };
 
 export const getSubmissionById = async (id: string): Promise<Submission | undefined> => {
-  const submission = submissions.find((s) => s.id === id);
-  return submission ? JSON.parse(JSON.stringify(submission)) : undefined;
+  const { data, error } = await supabase
+    .from('submissions')
+    .select('*')
+    .eq('id', id)
+    .single();
+
+  if (error) {
+    console.error(`Error fetching submission ${id}:`, error);
+    if (error.code === 'PGRST116') return undefined; // PostgREST error for "Not a single row"
+    throw error;
+  }
+
+  return data ? fromDatabaseRow(data) : undefined;
 };
 
 export const addSubmission = async (newSubmission: Omit<Submission, 'id' | 'submittedAt' | 'status'>): Promise<Submission> => {
-  const submission: Submission = {
-    ...newSubmission,
-    id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-    submittedAt: new Date().toISOString(),
-    status: 'Processing',
-  };
-  submissions.push(submission);
-  return JSON.parse(JSON.stringify(submission));
+  const { data, error } = await supabase
+    .from('submissions')
+    .insert({
+      teacher_id: newSubmission.teacherId,
+      audio_url: newSubmission.audioUrl,
+      status: 'Processing',
+      // 'submitted_at' will be set by default in the database
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error('Error adding submission:', error);
+    throw error;
+  }
+
+  return fromDatabaseRow(data);
 };
 
-export const updateSubmission = async (id: string, updates: Partial<Omit<Submission, 'id'>>): Promise<Submission | null> => {
-  const index = submissions.findIndex((s) => s.id === id);
-  if (index !== -1) {
-    submissions[index] = { ...submissions[index], ...updates };
-    return JSON.parse(JSON.stringify(submissions[index]));
+export const updateSubmission = async (id: string, updates: Partial<Omit<Submission, 'id' | 'teacherId' | 'submittedAt'>>): Promise<Submission | null> => {
+  const dbUpdates: { [key: string]: any } = {};
+  if (updates.status) dbUpdates.status = updates.status;
+  if (updates.transcription) dbUpdates.transcription = updates.transcription;
+  if (updates.evaluation) dbUpdates.evaluation = updates.evaluation;
+  if (updates.audioUrl) dbUpdates.audio_url = updates.audioUrl;
+
+  const { data, error } = await supabase
+    .from('submissions')
+    .update(dbUpdates)
+    .eq('id', id)
+    .select()
+    .single();
+
+  if (error) {
+    console.error(`Error updating submission ${id}:`, error);
+    return null;
   }
-  return null;
+  
+  return fromDatabaseRow(data);
 };
