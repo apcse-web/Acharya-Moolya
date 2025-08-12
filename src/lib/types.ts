@@ -27,10 +27,10 @@ export interface EvaluationResult {
 
 export interface Submission {
   id: string;
-  teacherName: string;
+  teacherId: string;
   submittedAt: string;
   audioUrl: string;
-  status: 'Pending' | 'Evaluated';
+  status: 'Pending' | 'Processing' | 'Evaluated' | 'Failed';
   transcription?: string;
   evaluation?: EvaluationResult;
 }

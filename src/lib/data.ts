@@ -26,7 +26,7 @@ export const addSubmission = async (newSubmission: Omit<Submission, 'id' | 'subm
     ...newSubmission,
     id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     submittedAt: new Date().toISOString(),
-    status: 'Pending',
+    status: 'Processing',
   };
   submissions.push(submission);
   return JSON.parse(JSON.stringify(submission));

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
-import { addSubmissionAction } from '@/app/actions';
+import { addAndEvaluateSubmissionAction } from '@/app/actions';
 
 const RECORDING_DURATION = 600; // 10 minutes in seconds
 
@@ -62,10 +62,12 @@ export default function Recorder() {
             const base64Audio = reader.result as string;
             if (base64Audio) {
                 setIsProcessing(true);
-                const result = await addSubmissionAction(base64Audio);
+                // In a real app, this would come from an auth session
+                const teacherId = `teacher_${Math.random().toString(36).substring(2, 9)}`; 
+                const result = await addAndEvaluateSubmissionAction(base64Audio, teacherId);
                 if (result.success) {
                     setIsSuccess(true);
-                    toast({ title: 'Success', description: 'Your recording has been submitted.' });
+                    toast({ title: 'Success', description: 'Your recording has been submitted and evaluated.' });
                 } else {
                     toast({ variant: 'destructive', title: 'Error', description: result.error });
                 }
@@ -109,7 +111,7 @@ export default function Recorder() {
     if (isProcessing) {
       return (
         <>
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Submitting...
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Submitting & Evaluating...
         </>
       );
     }

@@ -1,6 +1,8 @@
 'use client';
 
-import { useState, useTransition, useMemo } from 'react';
+import { useState, useTransition, useMemo, useRef } from 'react';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 import {
   Table,
   TableBody,
@@ -19,9 +21,10 @@ import {
   DialogTitle,
   DialogTrigger,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, FileText, BarChart, Star, Building2, BrainCircuit, Smile } from 'lucide-react';
+import { Loader2, FileText, BarChart, Star, Building2, BrainCircuit, Smile, Download, FileDown } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 import {
@@ -34,7 +37,6 @@ import {
 } from "recharts"
 
 import type { Submission, EvaluationResult, EvaluationElement } from '@/lib/types';
-import { evaluateSubmissionAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import ClientFormattedDate from './client-formatted-date';
 
@@ -48,20 +50,20 @@ const rubricDetails = {
         icon: Building2,
         elements: {
             supportiveLearningEnvironment: {
-                title: "Supportive Learning Environment",
+                id: '1', title: "Supportive Learning Environment",
                 behaviors: [
-                    "1.1 The teacher treats all students respectfully",
-                    "1.2 The teacher uses positive language with students",
-                    "1.3 The teacher responds to students’ needs",
-                    "1.4 The teacher does not exhibit bias and challenges stereotypes in the classroom"
+                    { id: '1.1', text: "The teacher treats all students respectfully" },
+                    { id: '1.2', text: "The teacher uses positive language with students" },
+                    { id: '1.3', text: "The teacher responds to students’ needs" },
+                    { id: '1.4', text: "The teacher does not exhibit bias and challenges stereotypes in the classroom" }
                 ]
             },
             positiveBehavioralExpectations: {
-                title: "Positive Behavioral Expectations",
+                id: '2', title: "Positive Behavioral Expectations",
                 behaviors: [
-                    "2.1 The teacher sets clear behavioral expectations for classroom activities",
-                    "2.2 The teacher acknowledges positive student behavior",
-                    "2.3 The teacher redirects misbehavior and focuses on the expected behavior, rather than the undesired behavior"
+                    { id: '2.1', text: "The teacher sets clear behavioral expectations for classroom activities" },
+                    { id: '2.2', text: "The teacher acknowledges positive student behavior" },
+                    { id: '2.3', text: "The teacher redirects misbehavior and focuses on the expected behavior, rather than the undesired behavior" }
                 ]
             }
         }
@@ -71,35 +73,35 @@ const rubricDetails = {
         icon: BrainCircuit,
         elements: {
             lessonFacilitation: {
-                title: "Lesson Facilitation",
+                id: '3', title: "Lesson Facilitation",
                 behaviors: [
-                    "3.1 The teacher explicitly articulates the objectives of the lesson and relates classroom activities to the objectives",
-                    "3.2 The teacher explains content using multiple forms of representation",
-                    "3.3 The teacher makes connections in the lesson that relate to other content knowledge or students’ daily lives",
-                    "3.4 The teacher models by enacting or thinking aloud"
+                    { id: '3.1', text: "The teacher explicitly articulates the objectives of the lesson and relates classroom activities to the objectives" },
+                    { id: '3.2', text: "The teacher explains content using multiple forms of representation" },
+                    { id: '3.3', text: "The teacher makes connections in the lesson that relate to other content knowledge or students’ daily lives" },
+                    { id: '3.4', text: "The teacher models by enacting or thinking aloud" }
                 ]
             },
             checksForUnderstanding: {
-                title: "Checks for Understanding",
+                id: '4', title: "Checks for Understanding",
                 behaviors: [
-                    "4.1 The teacher uses questions, prompts or other strategies to determine students’ level of understanding",
-                    "4.2 The teacher monitors most students during independent/group work",
-                    "4.3 The teacher adjusts teaching to the level of students"
+                    { id: '4.1', text: "The teacher uses questions, prompts or other strategies to determine students’ level of understanding" },
+                    { id: '4.2', text: "The teacher monitors most students during independent/group work" },
+                    { id: '4.3', text: "The teacher adjusts teaching to the level of students" }
                 ]
             },
             feedback: {
-                title: "Feedback",
+                id: '5', title: "Feedback",
                 behaviors: [
-                    "5.1 The teacher provides specific comments or prompts that help clarify students’ misunderstandings",
-                    "5.2 The teacher provides specific comments or prompts that help identify students’ successes"
+                    { id: '5.1', text: "The teacher provides specific comments or prompts that help clarify students’ misunderstandings" },
+                    { id: '5.2', text: "The teacher provides specific comments or prompts that help identify students’ successes" }
                 ]
             },
             criticalThinking: {
-                title: "Critical Thinking",
+                id: '6', title: "Critical Thinking",
                 behaviors: [
-                    "6.1 The teacher asks open-ended questions",
-                    "6.2 The teacher provides thinking tasks",
-                    "6.3 The students ask open-ended questions or perform thinking tasks"
+                    { id: '6.1', text: "The teacher asks open-ended questions" },
+                    { id: '6.2', text: "The teacher provides thinking tasks" },
+                    { id: '6.3', text: "The students ask open-ended questions or perform thinking tasks" }
                 ]
             }
         }
@@ -109,27 +111,27 @@ const rubricDetails = {
         icon: Smile,
         elements: {
             autonomy: {
-                title: "Autonomy",
+                id: '7', title: "Autonomy",
                 behaviors: [
-                    "7.1 The teacher provides students with choices",
-                    "7.2 The teacher provides students with opportunities to take on roles in the classroom",
-                    "7.3 The students volunteer to participate in the classroom"
+                    { id: '7.1', text: "The teacher provides students with choices" },
+                    { id: '7.2', text: "The teacher provides students with opportunities to take on roles in the classroom" },
+                    { id: '7.3', text: "The students volunteer to participate in the classroom" }
                 ]
             },
             perseverance: {
-                title: "Perseverance",
+                id: '8', title: "Perseverance",
                 behaviors: [
-                    "8.1 The teacher acknowledges students’ efforts",
-                    "8.2 The teacher has a positive attitude toward students’ challenges",
-                    "8.3 The teacher encourages goal setting"
+                    { id: '8.1', text: "The teacher acknowledges students’ efforts" },
+                    { id: '8.2', text: "The teacher has a positive attitude toward students’ challenges" },
+                    { id: '8.3', text: "The teacher encourages goal setting" }
                 ]
             },
             socialAndCollaborativeSkills: {
-                title: "Social & Collaborative Skills",
+                id: '9', title: "Social & Collaborative Skills",
                 behaviors: [
-                    "9.1 The teacher promotes students’ collaboration through peer interaction",
-                    "9.2 The teacher promotes students’ interpersonal skills",
-                    "9.3 Students collaborate with one another through peer interaction"
+                    { id: '9.1', text: "The teacher promotes students’ collaboration through peer interaction" },
+                    { id: '9.2', text: "The teacher promotes students’ interpersonal skills" },
+                    { id: '9.3', text: "The students collaborate with one another through peer interaction" }
                 ]
             }
         }
@@ -148,7 +150,6 @@ const ScoreDisplay = ({ score }: { score: number }) => (
     </div>
 );
 
-
 const EvaluationArea = ({ title, Icon, children }: { title: string, Icon: React.ElementType, children: React.ReactNode }) => (
     <Card>
         <CardHeader>
@@ -165,7 +166,7 @@ const EvaluationArea = ({ title, Icon, children }: { title: string, Icon: React.
     </Card>
 )
 
-const EvaluationElementDisplay = ({ element, details }: { element: EvaluationElement, details: { title: string, behaviors: string[] } }) => (
+const EvaluationElementDisplay = ({ element, details }: { element: EvaluationElement, details: { title: string, behaviors: {id: string, text: string}[] } }) => (
     <AccordionItem value={details.title}>
         <AccordionTrigger>
             <div className="flex justify-between items-center w-full pr-4">
@@ -181,7 +182,7 @@ const EvaluationElementDisplay = ({ element, details }: { element: EvaluationEle
             <div>
                 <h4 className="font-semibold text-sm mb-2">Evaluated Behaviors:</h4>
                 <ul className="list-disc pl-5 space-y-1 text-xs text-muted-foreground">
-                    {details.behaviors.map(b => <li key={b}>{b}</li>)}
+                    {details.behaviors.map(b => <li key={b.id}>{b.text}</li>)}
                 </ul>
             </div>
         </AccordionContent>
@@ -192,42 +193,15 @@ const EvaluationReportChart = ({ evaluation }: { evaluation: EvaluationResult })
     const chartData = useMemo(() => {
         if (!evaluation || !evaluation.classroomCulture || !evaluation.instruction || !evaluation.socioEmotionalSkills) return [];
         return [
-            {
-                subject: "Supportive Env.",
-                score: evaluation.classroomCulture.supportiveLearningEnvironment.score,
-            },
-            {
-                subject: "Behavior Exp.",
-                score: evaluation.classroomCulture.positiveBehavioralExpectations.score,
-            },
-            {
-                subject: "Facilitation",
-                score: evaluation.instruction.lessonFacilitation.score,
-            },
-            {
-                subject: "Understanding",
-                score: evaluation.instruction.checksForUnderstanding.score,
-            },
-            {
-                subject: "Feedback",
-                score: evaluation.instruction.feedback.score,
-            },
-            {
-                subject: "Crit. Thinking",
-                score: evaluation.instruction.criticalThinking.score,
-            },
-            {
-                subject: "Autonomy",
-                score: evaluation.socioEmotionalSkills.autonomy.score,
-            },
-            {
-                subject: "Perseverance",
-                score: evaluation.socioEmotionalSkills.perseverance.score,
-            },
-            {
-                subject: "Collaboration",
-                score: evaluation.socioEmotionalSkills.socialAndCollaborativeSkills.score,
-            },
+            { subject: "Supportive Env.", score: evaluation.classroomCulture.supportiveLearningEnvironment.score },
+            { subject: "Behavior Exp.", score: evaluation.classroomCulture.positiveBehavioralExpectations.score },
+            { subject: "Facilitation", score: evaluation.instruction.lessonFacilitation.score },
+            { subject: "Understanding", score: evaluation.instruction.checksForUnderstanding.score },
+            { subject: "Feedback", score: evaluation.instruction.feedback.score },
+            { subject: "Crit. Thinking", score: evaluation.instruction.criticalThinking.score },
+            { subject: "Autonomy", score: evaluation.socioEmotionalSkills.autonomy.score },
+            { subject: "Perseverance", score: evaluation.socioEmotionalSkills.perseverance.score },
+            { subject: "Collaboration", score: evaluation.socioEmotionalSkills.socialAndCollaborativeSkills.score },
         ]
     }, [evaluation]);
 
@@ -243,170 +217,238 @@ const EvaluationReportChart = ({ evaluation }: { evaluation: EvaluationResult })
     )
 }
 
+const getStatusBadge = (status: Submission['status']) => {
+    switch(status) {
+        case 'Evaluated': return <Badge className="bg-green-100 text-green-800">{status}</Badge>;
+        case 'Processing': return <Badge variant="secondary" className="animate-pulse"><Loader2 className="mr-2 h-3 w-3 animate-spin"/>{status}</Badge>;
+        case 'Failed': return <Badge variant="destructive">{status}</Badge>;
+        case 'Pending':
+        default:
+            return <Badge variant="secondary">{status}</Badge>;
+    }
+}
 
 export default function AdminDashboard({ initialSubmissions }: AdminDashboardProps) {
-  const [submissions, setSubmissions] = useState<Submission[]>(initialSubmissions);
-  const [isPending, startTransition] = useTransition();
-  const [evaluatingId, setEvaluatingId] = useState<string | null>(null);
+  const [submissions] = useState<Submission[]>(initialSubmissions);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const reportRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+  
+  const handleDownloadPdf = async (teacherId: string) => {
+    if (!reportRef.current) return;
+    setIsDownloadingPdf(true);
+    try {
+      const canvas = await html2canvas(reportRef.current, { scale: 2 });
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+      const imgWidth = canvas.width;
+      const imgHeight = canvas.height;
+      const ratio = Math.min(pdfWidth / imgWidth, pdfHeight / imgHeight);
+      const imgX = (pdfWidth - imgWidth * ratio) / 2;
+      const imgY = 10;
+      pdf.addImage(imgData, 'PNG', imgX, imgY, imgWidth * ratio, imgHeight * ratio);
+      pdf.save(`evaluation-report-${teacherId}.pdf`);
+    } catch (error) {
+      console.error("Failed to download PDF", error);
+      toast({ variant: 'destructive', title: 'PDF Download Failed', description: 'Could not generate PDF.' });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
 
-  const handleEvaluate = (id: string) => {
-    setEvaluatingId(id);
-    startTransition(async () => {
-      const result = await evaluateSubmissionAction(id);
-      if (result.error || !result.submission) {
-        toast({
-          variant: 'destructive',
-          title: 'Evaluation Failed',
-          description: result.error || 'Could not retrieve updated submission.',
+  const handleDownloadCsv = () => {
+    const headers = [
+      "Submission ID", "Teacher ID", "Submitted At", "Status",
+      // Add headers for each behavior
+      ...Object.values(rubricDetails).flatMap(area => 
+        Object.values(area.elements).flatMap(element => 
+            element.behaviors.map(behavior => `${element.id}.${element.title} - ${behavior.id} ${behavior.text}`.replace(/,/g, ''))
+        )
+      )
+    ];
+
+    const rows = submissions.map(s => {
+      const evaluationData: (string | number)[] = [];
+       // This is a placeholder for behavior-level scoring if it were available
+       // Currently, we only have element-level scores. We'll put the element score for each behavior.
+       Object.values(rubricDetails).forEach(area => {
+        Object.values(area.elements).forEach(element => {
+            const areaKey = Object.keys(rubricDetails).find(key => rubricDetails[key as keyof typeof rubricDetails].title === area.title) as keyof EvaluationResult;
+            const elementKey = Object.keys(area.elements).find(key => area.elements[key as keyof typeof area.elements].title === element.title) as keyof EvaluationResult[keyof EvaluationResult];
+            
+            element.behaviors.forEach(() => {
+                const score = s.evaluation?.[areaKey]?.[elementKey]?.score ?? '';
+                evaluationData.push(score);
+            });
         });
-      } else {
-        toast({
-          title: 'Evaluation Complete',
-          description: 'The submission has been successfully evaluated.',
-        });
-        
-        setSubmissions(currentSubmissions =>
-          currentSubmissions.map(s => (s.id === id ? result.submission! : s))
-        );
-      }
-      setEvaluatingId(null);
     });
+
+      return [
+        s.id,
+        s.teacherId,
+        s.submittedAt,
+        s.status,
+        ...evaluationData
+      ].join(',');
+    });
+
+    const csvContent = "data:text/csv;charset=utf-8," + [headers.join(','), ...rows].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", "submissions.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   return (
-    <Card className="shadow-lg">
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Teacher</TableHead>
-                <TableHead>Submitted At</TableHead>
-                <TableHead>Audio</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {submissions.length === 0 ? (
+    <>
+      <div className="flex justify-end mb-4">
+        <Button onClick={handleDownloadCsv} disabled={submissions.length === 0}>
+          <FileDown className="mr-2 h-4 w-4" />
+          Download All as CSV
+        </Button>
+      </div>
+      <Card className="shadow-lg">
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                    No submissions yet.
-                    </TableCell>
+                  <TableHead>Teacher ID</TableHead>
+                  <TableHead>Submitted At</TableHead>
+                  <TableHead>Audio</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
-              ) : (
-                submissions.map((submission) => (
-                    <TableRow key={submission.id}>
-                    <TableCell className="font-medium">{submission.teacherName}</TableCell>
-                    <TableCell>
-                      <ClientFormattedDate dateString={submission.submittedAt} />
-                    </TableCell>
-                    <TableCell>
-                        <audio controls src={submission.audioUrl} className="w-64 h-10" />
-                    </TableCell>
-                    <TableCell>
-                        <Badge variant={submission.status === 'Evaluated' ? 'default' : 'secondary'} className={submission.status === 'Evaluated' ? 'bg-green-100 text-green-800' : ''}>
-                        {submission.status}
-                        </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                        {submission.status === 'Pending' ? (
-                        <Button
-                            size="sm"
-                            onClick={() => handleEvaluate(submission.id)}
-                            disabled={isPending && evaluatingId === submission.id}
-                            className="bg-accent text-accent-foreground hover:bg-accent/90"
-                        >
-                            {isPending && evaluatingId === submission.id ? (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            ) : (
-                            <BarChart className="mr-2 h-4 w-4" />
-                            )}
-                            Evaluate
-                        </Button>
-                        ) : (
-                        <Dialog>
-                            <DialogTrigger asChild>
-                            <Button size="sm" variant="outline">
-                                <FileText className="mr-2 h-4 w-4" /> View Report
+              </TableHeader>
+              <TableBody>
+                {submissions.length === 0 ? (
+                  <TableRow>
+                      <TableCell colSpan={5} className="h-24 text-center">
+                      No submissions yet.
+                      </TableCell>
+                  </TableRow>
+                ) : (
+                  submissions.map((submission) => (
+                      <TableRow key={submission.id}>
+                      <TableCell className="font-medium">{submission.teacherId}</TableCell>
+                      <TableCell>
+                        <ClientFormattedDate dateString={submission.submittedAt} />
+                      </TableCell>
+                      <TableCell>
+                          <audio controls src={submission.audioUrl} className="w-64 h-10" />
+                      </TableCell>
+                      <TableCell>
+                        {getStatusBadge(submission.status)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                          {submission.status === 'Evaluated' ? (
+                          <Dialog>
+                              <DialogTrigger asChild>
+                              <Button size="sm" variant="outline">
+                                  <FileText className="mr-2 h-4 w-4" /> View Report
+                              </Button>
+                              </DialogTrigger>
+                              <DialogContent className="max-w-6xl">
+                              <div ref={reportRef}>
+                                <DialogHeader className="p-6">
+                                    <DialogTitle className="font-headline text-3xl">Evaluation Report</DialogTitle>
+                                    <DialogDescription>
+                                        For {submission.teacherId}, submitted on <ClientFormattedDate dateString={submission.submittedAt} />
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <ScrollArea className="max-h-[70vh] p-1">
+                                    <div className="space-y-6 p-6">
+                                    
+                                    {submission.evaluation && submission.evaluation.classroomCulture && submission.evaluation.instruction && submission.evaluation.socioEmotionalSkills ? (
+                                    <>
+                                    <Card>
+                                        <CardHeader><CardTitle className="text-lg font-headline">Overall Summary</CardTitle></CardHeader>
+                                        <CardContent className="space-y-4">
+                                          <p><strong>Assessment:</strong> {submission.evaluation.overallAssessment}</p>
+                                          <p><strong>Strengths:</strong> {submission.evaluation.strengths}</p>
+                                          <p><strong>Areas for Improvement:</strong> {submission.evaluation.areasForImprovement}</p>
+                                        </CardContent>
+                                    </Card>
+
+                                    <Card>
+                                        <CardHeader><CardTitle className="text-lg font-headline">Performance Overview</CardTitle></CardHeader>
+                                        <CardContent>
+                                            <EvaluationReportChart evaluation={submission.evaluation} />
+                                        </CardContent>
+                                    </Card>
+                                    
+                                    <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                                        <EvaluationArea title={rubricDetails.classroomCulture.title} Icon={rubricDetails.classroomCulture.icon}>
+                                            <EvaluationElementDisplay element={submission.evaluation.classroomCulture.supportiveLearningEnvironment} details={rubricDetails.classroomCulture.elements.supportiveLearningEnvironment} />
+                                            <EvaluationElementDisplay element={submission.evaluation.classroomCulture.positiveBehavioralExpectations} details={rubricDetails.classroomCulture.elements.positiveBehavioralExpectations} />
+                                        </EvaluationArea>
+
+                                        <EvaluationArea title={rubricDetails.instruction.title} Icon={rubricDetails.instruction.icon}>
+                                            <EvaluationElementDisplay element={submission.evaluation.instruction.lessonFacilitation} details={rubricDetails.instruction.elements.lessonFacilitation} />
+                                            <EvaluationElementDisplay element={submission.evaluation.instruction.checksForUnderstanding} details={rubricDetails.instruction.elements.checksForUnderstanding} />
+                                            <EvaluationElementDisplay element={submission.evaluation.instruction.feedback} details={rubricDetails.instruction.elements.feedback} />
+                                            <EvaluationElementDisplay element={submission.evaluation.instruction.criticalThinking} details={rubricDetails.instruction.elements.criticalThinking} />
+                                        </EvaluationArea>
+
+                                        <EvaluationArea title={rubricDetails.socioEmotionalSkills.title} Icon={rubricDetails.socioEmotionalSkills.icon}>
+                                            <EvaluationElementDisplay element={submission.evaluation.socioEmotionalSkills.autonomy} details={rubricDetails.socioEmotionalSkills.elements.autonomy} />
+                                            <EvaluationElementDisplay element={submission.evaluation.socioEmotionalSkills.perseverance} details={rubricDetails.socioEmotionalSkills.elements.perseverance} />
+                                            <EvaluationElementDisplay element={submission.evaluation.socioEmotionalSkills.socialAndCollaborativeSkills} details={rubricDetails.socioEmotionalSkills.elements.socialAndCollaborativeSkills} />
+                                        </EvaluationArea>
+                                    </div>
+                                    </>
+                                    ) : (
+                                      <Card>
+                                        <CardHeader><CardTitle>Evaluation Incomplete</CardTitle></CardHeader>
+                                        <CardContent>
+                                          <p>The evaluation data is not available or is incomplete.</p>
+                                        </CardContent>
+                                      </Card>
+                                    )}
+                                    <Card>
+                                        <CardHeader><CardTitle className="text-lg font-headline">Transcription</CardTitle></CardHeader>
+                                        <CardContent className="prose prose-sm max-w-none max-h-48 overflow-y-auto">
+                                            <p>{submission.transcription || 'No transcription available.'}</p>
+                                        </CardContent>
+                                    </Card>
+                                    </div>
+                                </ScrollArea>
+                              </div>
+                              <DialogFooter className="p-6 border-t">
+                                <Button
+                                  variant="default"
+                                  onClick={() => handleDownloadPdf(submission.teacherId)}
+                                  disabled={isDownloadingPdf}
+                                >
+                                  {isDownloadingPdf ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <Download className="mr-2 h-4 w-4" />
+                                  )}
+                                  Download PDF
+                                </Button>
+                              </DialogFooter>
+                              </DialogContent>
+                          </Dialog>
+                          ) : (
+                            <Button size="sm" variant="outline" disabled>
+                                {submission.status}
                             </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-w-6xl">
-                            <DialogHeader>
-                                <DialogTitle className="font-headline text-3xl">Evaluation Report</DialogTitle>
-                                <DialogDescription>
-                                    For {submission.teacherName}, submitted on <ClientFormattedDate dateString={submission.submittedAt} />
-                                </DialogDescription>
-                            </DialogHeader>
-                            <ScrollArea className="max-h-[80vh] p-1">
-                                <div className="space-y-6 p-6">
-                                
-                                {submission.evaluation && submission.evaluation.classroomCulture && submission.evaluation.instruction && submission.evaluation.socioEmotionalSkills ? (
-                                <>
-                                <Card>
-                                    <CardHeader><CardTitle className="text-lg font-headline">Overall Summary</CardTitle></CardHeader>
-                                    <CardContent className="space-y-4">
-                                       <p><strong>Assessment:</strong> {submission.evaluation.overallAssessment}</p>
-                                       <p><strong>Strengths:</strong> {submission.evaluation.strengths}</p>
-                                       <p><strong>Areas for Improvement:</strong> {submission.evaluation.areasForImprovement}</p>
-                                    </CardContent>
-                                </Card>
-
-                                <Card>
-                                    <CardHeader><CardTitle className="text-lg font-headline">Performance Overview</CardTitle></CardHeader>
-                                    <CardContent>
-                                        <EvaluationReportChart evaluation={submission.evaluation} />
-                                    </CardContent>
-                                </Card>
-                                
-                                <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-                                    <EvaluationArea title={rubricDetails.classroomCulture.title} Icon={rubricDetails.classroomCulture.icon}>
-                                        <EvaluationElementDisplay element={submission.evaluation.classroomCulture.supportiveLearningEnvironment} details={rubricDetails.classroomCulture.elements.supportiveLearningEnvironment} />
-                                        <EvaluationElementDisplay element={submission.evaluation.classroomCulture.positiveBehavioralExpectations} details={rubricDetails.classroomCulture.elements.positiveBehavioralExpectations} />
-                                    </EvaluationArea>
-
-                                    <EvaluationArea title={rubricDetails.instruction.title} Icon={rubricDetails.instruction.icon}>
-                                        <EvaluationElementDisplay element={submission.evaluation.instruction.lessonFacilitation} details={rubricDetails.instruction.elements.lessonFacilitation} />
-                                        <EvaluationElementDisplay element={submission.evaluation.instruction.checksForUnderstanding} details={rubricDetails.instruction.elements.checksForUnderstanding} />
-                                        <EvaluationElementDisplay element={submission.evaluation.instruction.feedback} details={rubricDetails.instruction.elements.feedback} />
-                                        <EvaluationElementDisplay element={submission.evaluation.instruction.criticalThinking} details={rubricDetails.instruction.elements.criticalThinking} />
-                                    </EvaluationArea>
-
-                                    <EvaluationArea title={rubricDetails.socioEmotionalSkills.title} Icon={rubricDetails.socioEmotionalSkills.icon}>
-                                        <EvaluationElementDisplay element={submission.evaluation.socioEmotionalSkills.autonomy} details={rubricDetails.socioEmotionalSkills.elements.autonomy} />
-                                        <EvaluationElementDisplay element={submission.evaluation.socioEmotionalSkills.perseverance} details={rubricDetails.socioEmotionalSkills.elements.perseverance} />
-                                        <EvaluationElementDisplay element={submission.evaluation.socioEmotionalSkills.socialAndCollaborativeSkills} details={rubricDetails.socioEmotionalSkills.elements.socialAndCollaborativeSkills} />
-                                    </EvaluationArea>
-                                </div>
-                                </>
-                                ) : (
-                                  <Card>
-                                    <CardHeader><CardTitle>Evaluation Incomplete</CardTitle></CardHeader>
-                                    <CardContent>
-                                      <p>The evaluation data is not available or is incomplete.</p>
-                                    </CardContent>
-                                  </Card>
-                                )}
-                                <Card>
-                                    <CardHeader><CardTitle className="text-lg font-headline">Transcription</CardTitle></CardHeader>
-                                    <CardContent className="prose prose-sm max-w-none max-h-48 overflow-y-auto">
-                                        <p>{submission.transcription || 'No transcription available.'}</p>
-                                    </CardContent>
-                                </Card>
-                                </div>
-                            </ScrollArea>
-                            </DialogContent>
-                        </Dialog>
-                        )}
-                    </TableCell>
-                    </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      </CardContent>
-    </Card>
+                          )}
+                      </TableCell>
+                      </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </>
   );
 }
