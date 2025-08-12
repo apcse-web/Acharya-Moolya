@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import {
@@ -24,7 +24,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, FileText, BarChart, Star, Building2, BrainCircuit, Smile, Download, FileDown } from 'lucide-react';
+import { Loader2, FileText, Star, Building2, BrainCircuit, Smile, Download, FileDown } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 import {
@@ -354,16 +354,14 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                               </Button>
                               </DialogTrigger>
                               <DialogContent className="max-w-6xl">
-                              <div ref={reportRef}>
-                                <DialogHeader className="p-6">
+                                <DialogHeader className="p-6 pb-0">
                                     <DialogTitle className="font-headline text-3xl">Evaluation Report</DialogTitle>
                                     <DialogDescription>
                                         For {submission.teacherId}, submitted on <ClientFormattedDate dateString={submission.submittedAt} />
                                     </DialogDescription>
                                 </DialogHeader>
-                                <ScrollArea className="max-h-[70vh] p-1">
-                                    <div className="space-y-6 p-6">
-                                    
+                                <ScrollArea className="max-h-[70vh] p-6 pt-0">
+                                  <div ref={reportRef} className="space-y-6 pt-6">
                                     {submission.evaluation && submission.evaluation.classroomCulture && submission.evaluation.instruction && submission.evaluation.socioEmotionalSkills ? (
                                     <>
                                     <Card>
@@ -416,9 +414,8 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                                             <p>{submission.transcription || 'No transcription available.'}</p>
                                         </CardContent>
                                     </Card>
-                                    </div>
+                                  </div>
                                 </ScrollArea>
-                              </div>
                               <DialogFooter className="p-6 border-t">
                                 <Button
                                   variant="default"
