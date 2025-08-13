@@ -2,96 +2,63 @@
 
 import { revalidatePath } from 'next/cache';
 import { addSubmission, updateSubmission } from '@/lib/data';
-import { transcribeAudio } from '@/ai/flows/transcribe-audio';
 import { evaluateTeachingQuality } from '@/ai/flows/evaluate-teaching-quality';
-import { Buffer } from 'buffer';
-import { supabase } from '@/lib/data';
 
-export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string, teacherId: string) {
+// A sample transcription to be used for evaluation since we are no longer using real audio.
+const SAMPLE_TRANSCRIPTION = `
+Teacher: Good morning, class! Today, we're going to learn about fractions. Can anyone tell me what a fraction is?
+Student 1: Is it like a piece of a whole pizza?
+Teacher: That's a great way to think about it! Yes, a fraction represents a part of a whole. Let's say I have one whole apple. If I cut it into two equal pieces, what is each piece called?
+Student 2: A half?
+Teacher: Exactly! One-half. We write it like this. (Teacher writes 1/2 on the board). The number on the bottom tells us how many equal pieces we've divided the whole into. The number on top tells us how many of those pieces we have. Now, let's try another one. If I cut the apple into four equal pieces, and I give you three of them, what fraction of the apple do you have?
+Student 3: Three... fourths?
+Teacher: You got it! Three-fourths. Excellent work. Now, everyone take out your worksheets, and let's practice identifying some fractions together. I want you to work with your partner on the first three problems.
+(Students work in pairs)
+Teacher: (Walking around the room) I see some great collaboration here. Team 5, that's a clever way to draw the fraction. Can you explain your thinking to me?
+Student 4: We pretended the circle was a cookie, and we shaded in the parts we 'ate'.
+Teacher: I love that! Connecting it to something real like a cookie makes it easier to understand. Great job. Okay, everyone, let's review the first problem.
+`;
+
+export async function createSubmissionAction(teacherId: string) {
   let submissionId: string | null = null;
   try {
-    // 1. UPLOAD AUDIO FIRST
-    // The data URI includes a prefix like 'data:audio/webm;base64,'.
-    // The Buffer.from() method, when used correctly, can handle this.
-    // We must split the string to get only the Base64 part.
-    console.log('Step 1: Received audio data URI.');
-    const base64Data = audioDataUri.split(',')[1];
-    if (!base64Data) {
-      throw new Error('Invalid audio data URI: Base64 data not found.');
-    }
-    const audioBuffer = Buffer.from(base64Data, 'base64');
-    const filePath = `${teacherId}-${Date.now()}.webm`;
-
-    console.log(`Step 2: Uploading to Supabase Storage at path: ${filePath}`);
-    const { data: uploadData, error: uploadError } = await supabase.storage
-      .from('recordings')
-      .upload(filePath, audioBuffer, {
-        contentType: 'audio/webm',
-        upsert: false,
-      });
-
-    if (uploadError) {
-      // This will now be caught by the outer try/catch and returned to the client
-      throw new Error(`Supabase Storage Error: ${uploadError.message}`);
-    }
-    console.log('Step 3: Upload successful:', uploadData);
-
-    const { data: { publicUrl } } = supabase.storage
-      .from('recordings')
-      .getPublicUrl(filePath);
-
-    if (!publicUrl) {
-      throw new Error('Could not get public URL for the uploaded file.');
-    }
-    console.log(`Step 4: Got public URL: ${publicUrl}`);
-
-    // 2. CREATE SUBMISSION RECORD WITH THE AUDIO URL
-    console.log('Step 5: Adding submission to database...');
+    console.log('Step 1: Adding submission to database...');
+    // We pass a placeholder URL as the audio_url is a required field.
     const newSubmission = await addSubmission({
       teacherId,
-      audioUrl: publicUrl,
+      audioUrl: 'N/A - Audio removed',
     });
     submissionId = newSubmission.id;
-    console.log(`Step 6: Submission ${submissionId} created.`);
+    console.log(`Step 2: Submission ${submissionId} created.`);
 
     revalidatePath('/admin');
     revalidatePath('/teacher');
 
-    // 3. KICK OFF BACKGROUND PROCESSING (no need to await this)
-    processSubmissionInBackground(submissionId, audioDataUri);
+    // Kick off background processing (no need to await this)
+    processSubmissionInBackground(submissionId);
 
     return { success: true, submissionId };
 
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during submission.';
-    console.error('Full error in uploadAudioAndCreateSubmissionAction:', error);
-    // Return a structured error object
+    console.error('Full error in createSubmissionAction:', error);
     return { success: false, error: errorMessage };
   }
 }
 
-async function processSubmissionInBackground(submissionId: string, audioDataUri: string) {
+async function processSubmissionInBackground(submissionId: string) {
   try {
     console.log(`Starting background processing for submission ${submissionId}...`);
-    // First, update the status to 'Processing' immediately
-    await updateSubmission(submissionId, { status: 'Processing' });
+    
+    // Update status to 'Processing'
+    await updateSubmission(submissionId, { status: 'Processing', transcription: SAMPLE_TRANSCRIPTION });
     revalidatePath('/admin');
     revalidatePath('/teacher');
-    console.log(`Status for ${submissionId} updated to Processing.`);
-
-    console.log(`Transcribing audio for ${submissionId}...`);
-    const { transcription } = await transcribeAudio({ audioDataUri });
-    if (!transcription) {
-      throw new Error('Transcription failed or returned empty.');
-    }
-    await updateSubmission(submissionId, { transcription });
-    revalidatePath('/admin');
-    revalidatePath('/teacher');
-    console.log(`Transcription for ${submissionId} saved.`);
-
+    console.log(`Status for ${submissionId} updated to Processing and sample transcription saved.`);
+    
     console.log(`Evaluating teaching quality for ${submissionId}...`);
     const evaluation = await evaluateTeachingQuality({
-      audioTranscription: transcription,
+      audioTranscription: SAMPLE_TRANSCRIPTION,
     });
 
     await updateSubmission(submissionId, { evaluation, status: 'Evaluated' });
