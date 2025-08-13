@@ -89,10 +89,14 @@ export default function Recorder() {
       startTimer();
     } catch (err) {
       console.error('Error accessing microphone:', err);
+      let errorMessage = 'Could not access microphone. Please check your browser permissions.';
+      if (err instanceof Error) {
+        errorMessage = err.message;
+      }
       toast({
         variant: 'destructive',
         title: 'Microphone Error',
-        description: 'Could not access microphone. Please check your browser permissions.',
+        description: errorMessage,
       });
     }
   };

@@ -43,6 +43,7 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
       });
 
     if (uploadError) {
+      console.error('Supabase Storage Error:', uploadError);
       throw new Error(`Supabase Storage Error: ${uploadError.message}`);
     }
 
