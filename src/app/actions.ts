@@ -5,17 +5,15 @@ import { addSubmission, updateSubmission } from '@/lib/data';
 import { transcribeAudio } from '@/ai/flows/transcribe-audio';
 import { evaluateTeachingQuality } from '@/ai/flows/evaluate-teaching-quality';
 import { Buffer } from 'buffer';
-import { supabase } from '@/lib/data'; // Use the stable server client
+import { supabase } from '@/lib/data';
 
 export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string, teacherId: string) {
   let submissionId: string | null = null;
   try {
     // 1. UPLOAD AUDIO FIRST
-    const base64Str = audioDataUri.split(',')[1];
-    if (!base64Str) {
-        throw new Error('Invalid audio data URI: Base64 string not found.');
-    }
-    const audioBuffer = Buffer.from(base64Str, 'base64');
+    // The data URI includes a prefix like 'data:audio/webm;base64,'.
+    // Buffer.from can handle the full data URI directly.
+    const audioBuffer = Buffer.from(audioDataUri.split(',')[1], 'base64');
     const filePath = `${teacherId}-${Date.now()}.webm`;
 
     console.log(`Uploading to Supabase Storage at path: ${filePath}`);
@@ -61,6 +59,7 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during submission.';
     console.error('Full error in uploadAudioAndCreateSubmissionAction:', error);
+    // Return a structured error object
     return { success: false, error: errorMessage };
   }
 }

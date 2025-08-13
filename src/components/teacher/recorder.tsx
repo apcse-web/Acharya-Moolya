@@ -61,7 +61,7 @@ export default function Recorder() {
         reader.onloadend = async () => {
             const base64Audio = reader.result as string;
             if (base64Audio) {
-                // Using a hardcoded teacherId as auth is removed.
+                // Using a hardcoded teacherId as auth is not needed for this flow.
                 const result = await uploadAudioAndCreateSubmissionAction(base64Audio, 'teacher-01');
                 setIsProcessing(false);
 
@@ -69,16 +69,20 @@ export default function Recorder() {
                     setIsSuccess(true);
                     toast({ title: 'Submission Uploaded', description: 'Your recording is now being processed.' });
                 } else {
-                    toast({ variant: 'destructive', title: 'Submission Error', description: result.error });
+                    toast({ 
+                        variant: 'destructive', 
+                        title: 'Submission Error', 
+                        description: result.error || 'An unknown error occurred on the server.' 
+                    });
                 }
             } else {
                  setIsProcessing(false);
-                 toast({ variant: 'destructive', title: 'Submission Error', description: 'Could not read the audio file.' });
+                 toast({ variant: 'destructive', title: 'File Read Error', description: 'Could not read the recorded audio file.' });
             }
         };
         reader.onerror = () => {
             setIsProcessing(false);
-            toast({ variant: 'destructive', title: 'Submission Error', description: 'Failed to process the audio file.' });
+            toast({ variant: 'destructive', title: 'File Process Error', description: 'Failed to process the recorded audio file.' });
         };
 
         stream.getTracks().forEach((track) => track.stop());
@@ -90,7 +94,9 @@ export default function Recorder() {
     } catch (err) {
       console.error('Error accessing microphone:', err);
       let errorMessage = 'Could not access microphone. Please check your browser permissions.';
-      if (err instanceof Error) {
+      if (err instanceof Error && err.name === 'NotAllowedError') {
+        errorMessage = 'Microphone access was denied. Please enable it in your browser settings.';
+      } else if (err instanceof Error) {
         errorMessage = err.message;
       }
       toast({
