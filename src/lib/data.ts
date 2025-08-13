@@ -2,8 +2,9 @@ import { createClient } from '@supabase/supabase-js';
 import type { Submission } from './types';
 import type { Database } from './database.types';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+// These variables are now correctly sourced from .env.local for server-side use.
+const supabaseUrl = process.env.SUPABASE_URL!;
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY!;
 
 // This client is used for server-side operations where no user context is needed.
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey);
