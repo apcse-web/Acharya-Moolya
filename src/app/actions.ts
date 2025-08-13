@@ -33,7 +33,8 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
     // 1. UPLOAD AUDIO FIRST
     const base64Str = audioDataUri.split(',')[1];
     const audioBuffer = Buffer.from(base64Str, 'base64');
-    const filePath = `public/${teacherId}-${Date.now()}.webm`;
+    // Corrected filePath, removed the 'public/' prefix.
+    const filePath = `${teacherId}-${Date.now()}.webm`;
 
     const { data: uploadData, error: uploadError } = await supabase.storage
       .from('recordings')
@@ -43,6 +44,7 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
       });
 
     if (uploadError) {
+      // Throw a more specific error to be caught below
       throw new Error(`Supabase Storage Error: ${uploadError.message}`);
     }
 
@@ -71,6 +73,7 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
 
   } catch (error) {
     console.error('Submission and upload failed:', error);
+    // Improved error reporting to the client
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during submission.';
     return { success: false, error: errorMessage };
   }
