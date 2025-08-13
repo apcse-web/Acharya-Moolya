@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
-import { addAndEvaluateSubmissionAction, transcribeAndEvaluateAction } from '@/app/actions';
+import { addSubmissionAction, transcribeAndEvaluateAction } from '@/app/actions';
 
 const RECORDING_DURATION = 600; // 10 minutes in seconds
 
@@ -65,7 +65,7 @@ export default function Recorder() {
                 const teacherId = `teacher_${Math.random().toString(36).substring(2, 9)}`; 
                 
                 // 1. Create the submission record first
-                const submissionResult = await addAndEvaluateSubmissionAction(teacherId);
+                const submissionResult = await addSubmissionAction(teacherId);
 
                 if (!submissionResult.success || !submissionResult.submissionId) {
                   toast({ variant: 'destructive', title: 'Error', description: submissionResult.error || "Could not create submission record." });
@@ -80,9 +80,8 @@ export default function Recorder() {
                 transcribeAndEvaluateAction(submissionResult.submissionId, base64Audio)
                   .then(processResult => {
                       if (processResult.success) {
-                          setIsSuccess(true);
-                          // This toast might be seen if the user stays on the page
-                          toast({ title: 'Success', description: 'Your recording has been submitted and evaluated.' });
+                          // This toast might be seen if the user stays on the page, confirming completion.
+                           toast({ title: 'Success', description: 'Your recording has been submitted and evaluated.' });
                       } else {
                           toast({ variant: 'destructive', title: 'Processing Error', description: processResult.error });
                       }

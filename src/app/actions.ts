@@ -47,7 +47,7 @@ export async function uploadAudioAction(audioDataUri: string, submissionId: stri
   }
 }
 
-export async function addAndEvaluateSubmissionAction(teacherId: string) {
+export async function addSubmissionAction(teacherId: string) {
   let submissionId: string | null = null;
   try {
     // 1. Add initial submission record (without audio URL)
