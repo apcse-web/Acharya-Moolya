@@ -61,17 +61,12 @@ export default function Recorder() {
         reader.onloadend = async () => {
             const base64Audio = reader.result as string;
             if (base64Audio) {
-                // In a real app, this would come from an auth session
-                const teacherId = `teacher_${Math.random().toString(36).substring(2, 9)}`; 
-                
-                // Trigger the combined action to upload and create submission
-                const result = await uploadAudioAndCreateSubmissionAction(base64Audio, teacherId);
-
+                const result = await uploadAudioAndCreateSubmissionAction(base64Audio);
                 setIsProcessing(false);
 
                 if (result.success) {
                     setIsSuccess(true);
-                    toast({ title: 'Submission Uploaded', description: 'Your recording is now being processed. You can check the admin dashboard for updates.' });
+                    toast({ title: 'Submission Uploaded', description: 'Your recording is now being processed.' });
                 } else {
                     toast({ variant: 'destructive', title: 'Submission Error', description: result.error || 'An unknown error occurred.' });
                 }
