@@ -16,19 +16,31 @@ export default function Recorder() {
     setIsProcessing(true);
     setIsSuccess(false);
 
-    // Using a hardcoded teacherId as auth is not needed for this flow.
-    const result = await createSubmissionAction('teacher-01');
-    setIsProcessing(false);
-
-    if (result.success) {
-      setIsSuccess(true);
-      toast({ title: 'Session Submitted', description: 'Your session is now being processed for evaluation.' });
-    } else {
-      toast({
-        variant: 'destructive',
-        title: 'Submission Error',
-        description: result.error || 'An unknown error occurred on the server.'
-      });
+    try {
+        // Using a hardcoded teacherId as auth is not needed for this flow.
+        const result = await createSubmissionAction('teacher-01');
+        
+        if (result.success) {
+          setIsSuccess(true);
+          toast({ title: 'Session Submitted', description: 'Your session is now being processed for evaluation.' });
+        } else {
+          // This will now display the specific error from the server
+          toast({
+            variant: 'destructive',
+            title: 'Submission Error',
+            description: result.error || 'An unknown error occurred on the server.'
+          });
+        }
+    } catch (error) {
+        // Catching errors from the action call itself
+        const errorMessage = error instanceof Error ? error.message : 'A client-side error occurred.';
+        toast({
+            variant: 'destructive',
+            title: 'Client Error',
+            description: errorMessage
+        });
+    } finally {
+        setIsProcessing(false);
     }
   };
 

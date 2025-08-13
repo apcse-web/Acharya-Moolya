@@ -23,7 +23,6 @@ export async function createSubmissionAction(teacherId: string) {
   let submissionId: string | null = null;
   try {
     console.log('Step 1: Adding submission to database...');
-    // We pass a placeholder URL as the audio_url is a required field.
     const newSubmission = await addSubmission({
       teacherId,
       audioUrl: 'N/A - Audio removed',
@@ -31,52 +30,68 @@ export async function createSubmissionAction(teacherId: string) {
     submissionId = newSubmission.id;
     console.log(`Step 2: Submission ${submissionId} created.`);
 
-    revalidatePath('/admin');
-    revalidatePath('/teacher');
+    // Don't revalidate here, let the background job do it.
 
-    // Kick off background processing (no need to await this)
+    // Kick off background processing but don't wait for it.
+    // We will not await this promise, letting it run in the background.
     processSubmissionInBackground(submissionId);
 
+    // Return success immediately to the user.
     return { success: true, submissionId };
 
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during submission.';
-    console.error('Full error in createSubmissionAction:', error);
+    const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during submission creation.';
+    console.error('Error in createSubmissionAction:', error);
+    // If submission was created but something else failed, try to mark it as Failed.
+    if (submissionId) {
+      try {
+        await updateSubmission(submissionId, { status: 'Failed' });
+      } catch (updateError) {
+        console.error(`Failed to update submission status to 'Failed' for ${submissionId}:`, updateError);
+      }
+    }
     return { success: false, error: errorMessage };
   }
 }
 
+// This function runs in the background and is not awaited by the client.
 async function processSubmissionInBackground(submissionId: string) {
   try {
-    console.log(`Starting background processing for submission ${submissionId}...`);
+    console.log(`Background process started for submission ${submissionId}.`);
     
-    // Update status to 'Processing'
+    // Step 1: Update status to 'Processing'
+    console.log(`Updating status to 'Processing' for ${submissionId}...`);
     await updateSubmission(submissionId, { status: 'Processing', transcription: SAMPLE_TRANSCRIPTION });
     revalidatePath('/admin');
     revalidatePath('/teacher');
-    console.log(`Status for ${submissionId} updated to Processing and sample transcription saved.`);
+    console.log(`Status for ${submissionId} updated to Processing.`);
     
+    // Step 2: Call the AI for evaluation
     console.log(`Evaluating teaching quality for ${submissionId}...`);
     const evaluation = await evaluateTeachingQuality({
       audioTranscription: SAMPLE_TRANSCRIPTION,
     });
+    console.log(`Evaluation received for ${submissionId}.`);
 
+    // Step 3: Update submission with evaluation and 'Evaluated' status
     await updateSubmission(submissionId, { evaluation, status: 'Evaluated' });
     console.log(`Evaluation for ${submissionId} saved. Status updated to Evaluated.`);
 
+    // Final revalidation
     revalidatePath('/admin');
     revalidatePath('/teacher');
+    console.log(`Background process finished successfully for ${submissionId}.`);
+
   } catch (error) {
     console.error(`Background processing failed for submission ${submissionId}:`, error);
-    if (submissionId) {
-      try {
-        await updateSubmission(submissionId, { status: 'Failed' });
-        revalidatePath('/admin');
-        revalidatePath('/teacher');
-        console.error(`Status for ${submissionId} updated to Failed.`);
-      } catch (updateError) {
-        console.error(`Failed to update submission status to 'Failed' for ${submissionId}:`, updateError);
-      }
+    // If any step fails, update the submission status to 'Failed'.
+    try {
+      await updateSubmission(submissionId, { status: 'Failed' });
+      revalidatePath('/admin');
+      revalidatePath('/teacher');
+      console.error(`Status for ${submissionId} updated to Failed.`);
+    } catch (updateError) {
+      console.error(`CRITICAL: Failed to update submission status to 'Failed' for ${submissionId}:`, updateError);
     }
   }
 }
