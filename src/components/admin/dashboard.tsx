@@ -339,7 +339,9 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                         <ClientFormattedDate dateString={submission.submitted_at} />
                       </TableCell>
                       <TableCell>
-                          <audio controls src={submission.audio_url} className="w-64 h-10" />
+                          {submission.audio_url ? (
+                            <audio controls src={submission.audio_url} className="w-64 h-10" />
+                          ) : 'N/A'}
                       </TableCell>
                       <TableCell>
                         {getStatusBadge(submission.status)}
