@@ -69,7 +69,7 @@ export default function Recorder() {
                     setIsSuccess(true);
                     toast({ title: 'Submission Uploaded', description: 'Your recording is now being processed.' });
                 } else {
-                    toast({ variant: 'destructive', title: 'Submission Error', description: result.error || 'An unknown error occurred.' });
+                    toast({ variant: 'destructive', title: 'Submission Error', description: result.error });
                 }
             } else {
                  setIsProcessing(false);
