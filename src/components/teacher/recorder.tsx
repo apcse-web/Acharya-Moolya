@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
-import { addAndEvaluateSubmissionAction } from '@/app/actions';
+import { addAndEvaluateSubmissionAction, transcribeAndEvaluateAction } from '@/app/actions';
 
 const RECORDING_DURATION = 600; // 10 minutes in seconds
 
@@ -45,7 +45,7 @@ export default function Recorder() {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorder.current = new MediaRecorder(stream);
+      mediaRecorder.current = new MediaRecorder(stream, { mimeType: 'audio/webm' });
       audioChunks.current = [];
 
       mediaRecorder.current.ondataavailable = (event) => {
@@ -55,7 +55,6 @@ export default function Recorder() {
       mediaRecorder.current.onstop = async () => {
         const audioBlob = new Blob(audioChunks.current, { type: 'audio/webm' });
         
-        // Convert Blob to Data URI
         const reader = new FileReader();
         reader.readAsDataURL(audioBlob);
         reader.onloadend = async () => {
@@ -64,12 +63,24 @@ export default function Recorder() {
                 setIsProcessing(true);
                 // In a real app, this would come from an auth session
                 const teacherId = `teacher_${Math.random().toString(36).substring(2, 9)}`; 
-                const result = await addAndEvaluateSubmissionAction(base64Audio, teacherId);
-                if (result.success) {
+                
+                // 1. Create the submission record first
+                const submissionResult = await addAndEvaluateSubmissionAction(teacherId);
+
+                if (!submissionResult.success || !submissionResult.submissionId) {
+                  toast({ variant: 'destructive', title: 'Error', description: submissionResult.error || "Could not create submission record." });
+                  setIsProcessing(false);
+                  return;
+                }
+
+                // 2. Now, trigger the background processing
+                const processResult = await transcribeAndEvaluateAction(submissionResult.submissionId, base64Audio);
+
+                if (processResult.success) {
                     setIsSuccess(true);
                     toast({ title: 'Success', description: 'Your recording has been submitted and evaluated.' });
                 } else {
-                    toast({ variant: 'destructive', title: 'Error', description: result.error });
+                    toast({ variant: 'destructive', title: 'Error', description: processResult.error });
                 }
                 setIsProcessing(false);
             }
