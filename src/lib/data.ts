@@ -42,7 +42,9 @@ export const getSubmissionById = async (id: string): Promise<Submission | null> 
     .single();
 
   if (error) {
-    console.error(`Error fetching submission ${id}:`, error);
+    if (error.code !== 'PGRST116') { // Ignore 'exact one row not found' error for this operation
+      console.error(`Error fetching submission ${id}:`, error);
+    }
     return null;
   }
 
