@@ -33,7 +33,6 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
     // 1. UPLOAD AUDIO FIRST
     const base64Str = audioDataUri.split(',')[1];
     const audioBuffer = Buffer.from(base64Str, 'base64');
-    // Corrected filePath, removed the 'public/' prefix.
     const filePath = `${teacherId}-${Date.now()}.webm`;
 
     const { data: uploadData, error: uploadError } = await supabase.storage
@@ -44,7 +43,6 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
       });
 
     if (uploadError) {
-      // Throw a more specific error to be caught below
       throw new Error(`Supabase Storage Error: ${uploadError.message}`);
     }
 
@@ -66,14 +64,13 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
     revalidatePath('/admin');
     revalidatePath('/teacher');
 
-    // 3. KICK OFF BACKGROUND PROCESSING
+    // 3. KICK OFF BACKGROUND PROCESSING (no need to await this)
     processSubmissionInBackground(submissionId, audioDataUri);
 
     return { success: true, submissionId };
 
   } catch (error) {
     console.error('Submission and upload failed:', error);
-    // Improved error reporting to the client
     const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during submission.';
     return { success: false, error: errorMessage };
   }
@@ -81,6 +78,11 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
 
 async function processSubmissionInBackground(submissionId: string, audioDataUri: string) {
   try {
+    // First, update the status to 'Processing' immediately
+    await updateSubmission(submissionId, { status: 'Processing' });
+    revalidatePath('/admin');
+    revalidatePath('/teacher');
+
     const { transcription } = await transcribeAudio({ audioDataUri });
     if (!transcription) {
       throw new Error('Transcription failed or returned empty.');
@@ -100,9 +102,13 @@ async function processSubmissionInBackground(submissionId: string, audioDataUri:
   } catch (error) {
     console.error(`Background processing failed for submission ${submissionId}:`, error);
     if (submissionId) {
-      await updateSubmission(submissionId, { status: 'Failed' });
+      try {
+        await updateSubmission(submissionId, { status: 'Failed' });
+        revalidatePath('/admin');
+        revalidatePath('/teacher');
+      } catch (updateError) {
+        console.error(`Failed to update submission status to 'Failed' for ${submissionId}:`, updateError);
+      }
     }
-    revalidatePath('/admin');
-    revalidatePath('/teacher');
   }
 }

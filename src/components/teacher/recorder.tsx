@@ -71,7 +71,14 @@ export default function Recorder() {
                 } else {
                     toast({ variant: 'destructive', title: 'Submission Error', description: result.error || 'An unknown error occurred.' });
                 }
+            } else {
+                 setIsProcessing(false);
+                 toast({ variant: 'destructive', title: 'Submission Error', description: 'Could not read the audio file.' });
             }
+        };
+        reader.onerror = () => {
+            setIsProcessing(false);
+            toast({ variant: 'destructive', title: 'Submission Error', description: 'Failed to process the audio file.' });
         };
 
         stream.getTracks().forEach((track) => track.stop());

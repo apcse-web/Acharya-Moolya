@@ -5,8 +5,8 @@ import type { Database } from './database.types';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
+// This client is used for server-side operations where no user context is needed.
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey);
-
 
 // Converts database row to application-facing Submission type
 const fromDatabaseRow = (row: any): Submission => ({
@@ -54,8 +54,7 @@ export const addSubmission = async (newSubmission: { teacherId: string, audioUrl
     .insert({
       teacher_id: newSubmission.teacherId,
       audio_url: newSubmission.audioUrl,
-      status: 'Processing',
-      // 'submitted_at' will be set by default in the database
+      status: 'Pending', // Start as Pending, background job will change it
     })
     .select()
     .single();
@@ -68,12 +67,16 @@ export const addSubmission = async (newSubmission: { teacherId: string, audioUrl
   return fromDatabaseRow(data);
 };
 
-export const updateSubmission = async (id: string, updates: Partial<Omit<Submission, 'id' | 'teacher_id' | 'submitted_at'>>): Promise<Submission | null> => {
+export const updateSubmission = async (id: string, updates: Partial<Omit<Submission, 'id' | 'teacher_id' | 'submitted_at' | 'audio_url'>>): Promise<Submission | null> => {
   const dbUpdates: { [key: string]: any } = {};
   if (updates.status) dbUpdates.status = updates.status;
   if (updates.transcription) dbUpdates.transcription = updates.transcription;
   if (updates.evaluation) dbUpdates.evaluation = updates.evaluation;
-  if (updates.audio_url) dbUpdates.audio_url = updates.audio_url;
+
+  if (Object.keys(dbUpdates).length === 0) {
+    const sub = await getSubmissionById(id);
+    return sub;
+  }
 
   const { data, error } = await supabase
     .from('submissions')
