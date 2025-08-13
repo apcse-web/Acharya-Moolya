@@ -33,16 +33,15 @@ export const getSubmissionById = async (id: string): Promise<Submission | undefi
     .eq('id', id)
     .single();
 
-  if (error) {
+  if (error && error.code !== 'PGRST116') { // PGRST116 means no rows found, which is not an error here
     console.error(`Error fetching submission ${id}:`, error);
-    if (error.code === 'PGRST116') return undefined; // PostgREST error for "Not a single row"
     throw error;
   }
 
   return data ? fromDatabaseRow(data) : undefined;
 };
 
-export const addSubmission = async (newSubmission: Omit<Submission, 'id' | 'submittedAt' | 'status'>): Promise<Submission> => {
+export const addSubmission = async (newSubmission: Omit<Submission, 'id' | 'submittedAt' | 'status' | 'evaluation' | 'transcription' >): Promise<Submission> => {
   const { data, error } = await supabase
     .from('submissions')
     .insert({
