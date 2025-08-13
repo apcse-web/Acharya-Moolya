@@ -7,26 +7,26 @@ import { evaluateTeachingQuality } from '@/ai/flows/evaluate-teaching-quality';
 import { supabase } from '@/lib/supabaseClient';
 import { Buffer } from 'buffer';
 
-export async function uploadAudioAction(audioDataUri: string, submissionId: string) {
+export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string, teacherId: string) {
+  let submissionId: string | null = null;
   try {
-    // Convert base64 to buffer
+    // 1. UPLOAD AUDIO FIRST
     const base64Str = audioDataUri.split(',')[1];
     const audioBuffer = Buffer.from(base64Str, 'base64');
-    const filePath = `public/${submissionId}.webm`;
+    // Use a unique name for the file, e.g., using a timestamp or a new UUID.
+    const filePath = `public/${teacherId}-${Date.now()}.webm`;
     
-    // Upload to Supabase Storage
-    const { data, error } = await supabase.storage
-      .from('recordings') // Bucket name
+    const { data: uploadData, error: uploadError } = await supabase.storage
+      .from('recordings')
       .upload(filePath, audioBuffer, {
         contentType: 'audio/webm',
-        upsert: true,
+        upsert: false, // Don't upsert to avoid overwriting files
       });
 
-    if (error) {
-      throw error;
+    if (uploadError) {
+      throw new Error(`Supabase Storage Error: ${uploadError.message}`);
     }
 
-    // Get public URL
     const { data: { publicUrl } } = supabase.storage
       .from('recordings')
       .getPublicUrl(filePath);
@@ -34,84 +34,78 @@ export async function uploadAudioAction(audioDataUri: string, submissionId: stri
     if (!publicUrl) {
         throw new Error('Could not get public URL for the uploaded file.');
     }
-    
-    // Update submission with the URL
-    await updateSubmission(submissionId, { audioUrl: publicUrl });
 
-    return { success: true, audioUrl: publicUrl };
-
-  } catch(error) {
-    console.error('Audio upload failed:', error);
-    const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during audio upload.';
-    return { success: false, error: errorMessage };
-  }
-}
-
-export async function addSubmissionAction(teacherId: string) {
-  let submissionId: string | null = null;
-  try {
-    // 1. Add initial submission record (without audio URL)
+    // 2. CREATE SUBMISSION RECORD WITH THE AUDIO URL
     const newSubmission = await addSubmission({
       teacherId,
-      audioUrl: '', // Will be updated after upload
+      audioUrl: publicUrl,
     });
     submissionId = newSubmission.id;
-
-    revalidatePath('/admin');
     
+    // Invalidate paths to show the new "Processing" submission in the dashboard
+    revalidatePath('/admin');
+    revalidatePath('/teacher');
+
+    // 3. KICK OFF BACKGROUND PROCESSING (no need to await this on the client)
+    // We don't want the client to wait for this long process.
+    // This will run on the server after the initial response has been sent.
+    processSubmissionInBackground(submissionId, audioDataUri);
+
+    // 4. Return success and the new submission ID to the client immediately
     return { success: true, submissionId };
 
-  } catch (error) {
-    console.error(`Initial submission creation failed:`, error);
-    const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during submission creation.';
-    revalidatePath('/admin');
+  } catch(error) {
+    console.error('Submission and upload failed:', error);
+    const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during submission.';
+    // No need to revalidate here, as the action failed before completion.
     return { success: false, error: errorMessage };
   }
 }
 
-export async function transcribeAndEvaluateAction(submissionId: string, audioDataUri: string) {
+// This function is not exported, so it can't be called from the client directly.
+// It runs on the server after the initial request is handled.
+async function processSubmissionInBackground(submissionId: string, audioDataUri: string) {
     try {
-        // First, upload audio and get URL, then update submission
-        const uploadResult = await uploadAudioAction(audioDataUri, submissionId);
-        if (!uploadResult.success) {
-            throw new Error(uploadResult.error);
-        }
-
-        // Revalidate so the UI shows the "Processing" state immediately with audio player
-        revalidatePath('/admin');
-        revalidatePath('/teacher');
-
-        // 2. Transcribe Audio
+        // Transcribe Audio
         const { transcription } = await transcribeAudio({ audioDataUri });
-
         if (!transcription) {
           throw new Error('Transcription failed or returned empty.');
         }
-
         await updateSubmission(submissionId, { transcription });
         revalidatePath('/admin');
 
-        // 3. Evaluate Teaching Quality
+        // Evaluate Teaching Quality
         const evaluation = await evaluateTeachingQuality({
           audioTranscription: transcription,
         });
 
-        // 4. Update submission with evaluation and final status
+        // Update submission with evaluation and final status
         await updateSubmission(submissionId, { evaluation, status: 'Evaluated' });
         
+        // Final revalidation to show the "Evaluated" status
         revalidatePath('/admin');
-
-        // Return the full updated submission to the client
-        const updatedSubmission = await getSubmissionById(submissionId);
-        return { success: true, submission: updatedSubmission };
+        revalidatePath('/teacher');
 
     } catch (error) {
-        console.error(`Evaluation failed for submission ${submissionId}:`, error);
-        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred during evaluation.';
+        console.error(`Background processing failed for submission ${submissionId}:`, error);
         if (submissionId) {
           await updateSubmission(submissionId, { status: 'Failed' });
         }
         revalidatePath('/admin');
+        revalidatePath('/teacher');
+    }
+}
+
+// This action remains for fetching the final result, if needed, though not currently used.
+export async function getSubmissionResultAction(submissionId: string) {
+    try {
+        const submission = await getSubmissionById(submissionId);
+        if (!submission) {
+            return { success: false, error: 'Submission not found.' };
+        }
+        return { success: true, submission };
+    } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
         return { success: false, error: errorMessage };
     }
 }

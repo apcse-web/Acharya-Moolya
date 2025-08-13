@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
-import { addSubmissionAction, transcribeAndEvaluateAction } from '@/app/actions';
+import { uploadAudioAndCreateSubmissionAction } from '@/app/actions';
 
 const RECORDING_DURATION = 600; // 10 minutes in seconds
 
@@ -64,36 +64,17 @@ export default function Recorder() {
                 // In a real app, this would come from an auth session
                 const teacherId = `teacher_${Math.random().toString(36).substring(2, 9)}`; 
                 
-                // 1. Create the submission record first
-                const submissionResult = await addSubmissionAction(teacherId);
+                // Trigger the combined action to upload and create submission
+                const result = await uploadAudioAndCreateSubmissionAction(base64Audio, teacherId);
 
-                if (!submissionResult.success || !submissionResult.submissionId) {
-                  toast({ variant: 'destructive', title: 'Error', description: submissionResult.error || "Could not create submission record." });
-                  setIsProcessing(false);
-                  return;
-                }
-                
-                // Let the user know we're processing in the background.
-                toast({ title: 'Submission Uploaded', description: 'Your recording is now being processed. You can check the admin dashboard for updates.' });
-                
-                // 2. Now, trigger the background processing but don't wait for it
-                transcribeAndEvaluateAction(submissionResult.submissionId, base64Audio)
-                  .then(processResult => {
-                      if (processResult.success) {
-                          // This toast might be seen if the user stays on the page, confirming completion.
-                           toast({ title: 'Success', description: 'Your recording has been submitted and evaluated.' });
-                      } else {
-                          toast({ variant: 'destructive', title: 'Processing Error', description: processResult.error });
-                      }
-                  })
-                  .catch(error => {
-                      console.error("Background processing failed", error);
-                      toast({ variant: 'destructive', title: 'Background Error', description: 'An unexpected error occurred during processing.' });
-                  });
-
-                // Reset the UI immediately after starting the background job
                 setIsProcessing(false);
-                setIsSuccess(true); 
+
+                if (result.success) {
+                    setIsSuccess(true);
+                    toast({ title: 'Submission Uploaded', description: 'Your recording is now being processed. You can check the admin dashboard for updates.' });
+                } else {
+                    toast({ variant: 'destructive', title: 'Submission Error', description: result.error || 'An unknown error occurred.' });
+                }
             }
         };
 
