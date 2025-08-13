@@ -26,7 +26,8 @@ export interface EvaluationResult {
   areasForImprovement: string;
 }
 
-
+// Note: We are now using the raw database row type directly
+// to simplify things after removing the deep auth integration.
 export type Submission = Database['public']['Tables']['submissions']['Row'] & {
   evaluation?: EvaluationResult;
 };

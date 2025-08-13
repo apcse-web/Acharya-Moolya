@@ -8,7 +8,7 @@ import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { Buffer } from 'buffer';
 
-export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string) {
+export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string, teacherId: string) {
   const cookieStore = cookies();
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -18,16 +18,15 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string)
         get(name: string) {
           return cookieStore.get(name)?.value;
         },
+        set(name: string, value: string, options) {
+          cookieStore.set(name, value, options);
+        },
+        remove(name: string, options) {
+          cookieStore.delete(name, options);
+        },
       },
     }
   );
-
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { success: false, error: 'You must be logged in to make a submission.' };
-  }
-  const teacherId = user.id;
 
   let submissionId: string | null = null;
   try {

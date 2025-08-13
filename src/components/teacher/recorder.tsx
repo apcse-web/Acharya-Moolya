@@ -61,7 +61,8 @@ export default function Recorder() {
         reader.onloadend = async () => {
             const base64Audio = reader.result as string;
             if (base64Audio) {
-                const result = await uploadAudioAndCreateSubmissionAction(base64Audio);
+                // Using a hardcoded teacherId as auth is removed.
+                const result = await uploadAudioAndCreateSubmissionAction(base64Audio, 'teacher-01');
                 setIsProcessing(false);
 
                 if (result.success) {

@@ -2,9 +2,6 @@
 import Link from 'next/link';
 import { LogOut, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { createBrowserClient } from '@supabase/ssr';
-
 import Logo from '@/components/logo';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -19,38 +16,12 @@ import { Button } from './ui/button';
 
 export default function Header() {
   const router = useRouter();
-  const [userEmail, setUserEmail] = useState<string | undefined>('');
 
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
-
-  useEffect(() => {
-    const fetchUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      setUserEmail(user?.email);
-    };
-    fetchUser();
-  }, [supabase.auth]);
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
+  const handleLogout = () => {
+    // In a real app, this would call Supabase signout
     router.push('/');
     router.refresh();
   };
-
-  if (!userEmail) {
-    return (
-       <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
-        <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
-            <Link href="/">
-                <Logo />
-            </Link>
-        </div>
-      </header>
-    )
-  }
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
@@ -74,7 +45,7 @@ export default function Header() {
               <div className="flex flex-col space-y-1">
                 <p className="text-sm font-medium leading-none">User</p>
                 <p className="text-xs leading-none text-muted-foreground">
-                  {userEmail}
+                  user@example.com
                 </p>
               </div>
             </DropdownMenuLabel>

@@ -8,4 +8,5 @@ if (!supabaseUrl || !supabaseAnonKey) {
     throw new Error('Supabase URL and anonymous key are required.');
 }
 
+// This client is safe to use in the browser.
 export const supabase = createBrowserClient<Database>(supabaseUrl, supabaseAnonKey);
