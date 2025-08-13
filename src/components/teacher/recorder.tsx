@@ -53,6 +53,7 @@ export default function Recorder() {
       };
 
       mediaRecorder.current.onstop = async () => {
+        setIsProcessing(true);
         const audioBlob = new Blob(audioChunks.current, { type: 'audio/webm' });
         
         const reader = new FileReader();
@@ -60,7 +61,6 @@ export default function Recorder() {
         reader.onloadend = async () => {
             const base64Audio = reader.result as string;
             if (base64Audio) {
-                setIsProcessing(true);
                 // In a real app, this would come from an auth session
                 const teacherId = `teacher_${Math.random().toString(36).substring(2, 9)}`; 
                 
@@ -72,17 +72,29 @@ export default function Recorder() {
                   setIsProcessing(false);
                   return;
                 }
+                
+                // Let the user know we're processing in the background.
+                toast({ title: 'Submission Uploaded', description: 'Your recording is now being processed. You can check the admin dashboard for updates.' });
+                
+                // 2. Now, trigger the background processing but don't wait for it
+                transcribeAndEvaluateAction(submissionResult.submissionId, base64Audio)
+                  .then(processResult => {
+                      if (processResult.success) {
+                          setIsSuccess(true);
+                          // This toast might be seen if the user stays on the page
+                          toast({ title: 'Success', description: 'Your recording has been submitted and evaluated.' });
+                      } else {
+                          toast({ variant: 'destructive', title: 'Processing Error', description: processResult.error });
+                      }
+                  })
+                  .catch(error => {
+                      console.error("Background processing failed", error);
+                      toast({ variant: 'destructive', title: 'Background Error', description: 'An unexpected error occurred during processing.' });
+                  });
 
-                // 2. Now, trigger the background processing
-                const processResult = await transcribeAndEvaluateAction(submissionResult.submissionId, base64Audio);
-
-                if (processResult.success) {
-                    setIsSuccess(true);
-                    toast({ title: 'Success', description: 'Your recording has been submitted and evaluated.' });
-                } else {
-                    toast({ variant: 'destructive', title: 'Error', description: processResult.error });
-                }
+                // Reset the UI immediately after starting the background job
                 setIsProcessing(false);
+                setIsSuccess(true); 
             }
         };
 
@@ -122,7 +134,7 @@ export default function Recorder() {
     if (isProcessing) {
       return (
         <>
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Submitting & Evaluating...
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...
         </>
       );
     }
@@ -146,6 +158,18 @@ export default function Recorder() {
       </>
     );
   };
+  
+  const handleButtonClick = () => {
+    if (isSuccess) {
+        setIsSuccess(false);
+        setTimeLeft(RECORDING_DURATION);
+        startRecording();
+    } else if (isRecording) {
+        stopRecording();
+    } else {
+        startRecording();
+    }
+  }
 
   return (
     <Card className="w-full max-w-lg text-center shadow-xl">
@@ -185,7 +209,7 @@ export default function Recorder() {
         <Button
           size="lg"
           className="w-full bg-accent text-accent-foreground hover:bg-accent/90"
-          onClick={isRecording ? stopRecording : startRecording}
+          onClick={handleButtonClick}
           disabled={isProcessing}
         >
           {getButtonState()}

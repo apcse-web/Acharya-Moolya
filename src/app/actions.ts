@@ -12,7 +12,7 @@ export async function uploadAudioAction(audioDataUri: string, submissionId: stri
     // Convert base64 to buffer
     const base64Str = audioDataUri.split(',')[1];
     const audioBuffer = Buffer.from(base64Str, 'base64');
-    const filePath = `recordings/${submissionId}.webm`;
+    const filePath = `public/${submissionId}.webm`;
     
     // Upload to Supabase Storage
     const { data, error } = await supabase.storage
@@ -79,6 +79,7 @@ export async function transcribeAndEvaluateAction(submissionId: string, audioDat
 
         // Revalidate so the UI shows the "Processing" state immediately with audio player
         revalidatePath('/admin');
+        revalidatePath('/teacher');
 
         // 2. Transcribe Audio
         const { transcription } = await transcribeAudio({ audioDataUri });
@@ -88,6 +89,7 @@ export async function transcribeAndEvaluateAction(submissionId: string, audioDat
         }
 
         await updateSubmission(submissionId, { transcription });
+        revalidatePath('/admin');
 
         // 3. Evaluate Teaching Quality
         const evaluation = await evaluateTeachingQuality({
