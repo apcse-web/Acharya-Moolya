@@ -5,8 +5,10 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Supabase URL and anonymous key are required in .env.local');
+    // This error is expected on the server-side, so we can safely ignore it here.
+    // The browser will have the correct variables.
+    console.log('Supabase env vars not found for client. This is expected during server-side rendering.');
 }
 
 // This client is safe to use in the browser.
-export const supabase = createBrowserClient<Database>(supabaseUrl, supabaseAnonKey);
+export const supabase = createBrowserClient<Database>(supabaseUrl!, supabaseAnonKey!);

@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Submission } from './types';
 import type { Database } from './database.types';
 
-// These variables are now correctly sourced from .env.local for server-side use.
+// These variables are now correctly sourced from .env for server-side use.
 const supabaseUrl = process.env.SUPABASE_URL!;
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY!;
 
