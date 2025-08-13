@@ -12,11 +12,17 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
   try {
     // 1. UPLOAD AUDIO FIRST
     // The data URI includes a prefix like 'data:audio/webm;base64,'.
-    // Buffer.from can handle the full data URI directly.
-    const audioBuffer = Buffer.from(audioDataUri.split(',')[1], 'base64');
+    // The Buffer.from() method, when used correctly, can handle this.
+    // We must split the string to get only the Base64 part.
+    console.log('Step 1: Received audio data URI.');
+    const base64Data = audioDataUri.split(',')[1];
+    if (!base64Data) {
+      throw new Error('Invalid audio data URI: Base64 data not found.');
+    }
+    const audioBuffer = Buffer.from(base64Data, 'base64');
     const filePath = `${teacherId}-${Date.now()}.webm`;
 
-    console.log(`Uploading to Supabase Storage at path: ${filePath}`);
+    console.log(`Step 2: Uploading to Supabase Storage at path: ${filePath}`);
     const { data: uploadData, error: uploadError } = await supabase.storage
       .from('recordings')
       .upload(filePath, audioBuffer, {
@@ -25,10 +31,10 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
       });
 
     if (uploadError) {
-      console.error('Supabase Storage Error:', uploadError);
+      // This will now be caught by the outer try/catch and returned to the client
       throw new Error(`Supabase Storage Error: ${uploadError.message}`);
     }
-    console.log('Upload successful:', uploadData);
+    console.log('Step 3: Upload successful:', uploadData);
 
     const { data: { publicUrl } } = supabase.storage
       .from('recordings')
@@ -37,16 +43,16 @@ export async function uploadAudioAndCreateSubmissionAction(audioDataUri: string,
     if (!publicUrl) {
       throw new Error('Could not get public URL for the uploaded file.');
     }
-    console.log(`Got public URL: ${publicUrl}`);
+    console.log(`Step 4: Got public URL: ${publicUrl}`);
 
     // 2. CREATE SUBMISSION RECORD WITH THE AUDIO URL
-    console.log('Adding submission to database...');
+    console.log('Step 5: Adding submission to database...');
     const newSubmission = await addSubmission({
       teacherId,
       audioUrl: publicUrl,
     });
     submissionId = newSubmission.id;
-    console.log(`Submission ${submissionId} created.`);
+    console.log(`Step 6: Submission ${submissionId} created.`);
 
     revalidatePath('/admin');
     revalidatePath('/teacher');
