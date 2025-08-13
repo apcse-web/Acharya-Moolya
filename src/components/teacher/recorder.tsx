@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Sparkles, Loader2, CheckCircle, Mic } from 'lucide-react';
+import { Sparkles, Loader2, CheckCircle, Mic, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
@@ -10,11 +10,13 @@ import { createSubmissionAction } from '@/app/actions';
 export default function Recorder() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [errorState, setErrorState] = useState<string | null>(null);
   const { toast } = useToast();
 
   const handleStartSession = async () => {
     setIsProcessing(true);
     setIsSuccess(false);
+    setErrorState(null);
 
     try {
         // Using a hardcoded teacherId as auth is not needed for this flow.
@@ -22,18 +24,19 @@ export default function Recorder() {
         
         if (result.success) {
           setIsSuccess(true);
-          toast({ title: 'Session Submitted', description: 'Your session is now being processed for evaluation.' });
+          toast({ title: 'Session Submitted', description: 'Your session has been successfully evaluated.' });
         } else {
-          // This will now display the specific error from the server
+          setErrorState(result.error || 'An unknown server error occurred.');
           toast({
             variant: 'destructive',
             title: 'Submission Error',
-            description: result.error || 'An unknown error occurred on the server.'
+            description: result.error || 'An unknown server error occurred.'
           });
         }
     } catch (error) {
-        // Catching errors from the action call itself
+        // Catching errors from the action call itself (e.g., network error)
         const errorMessage = error instanceof Error ? error.message : 'A client-side error occurred.';
+        setErrorState(errorMessage);
         toast({
             variant: 'destructive',
             title: 'Client Error',
@@ -43,6 +46,15 @@ export default function Recorder() {
         setIsProcessing(false);
     }
   };
+
+  const handleButtonClick = () => {
+    // Reset state before starting a new session
+    if (isSuccess || errorState) {
+        setIsSuccess(false);
+        setErrorState(null);
+    }
+    handleStartSession();
+  }
 
   const getButtonState = () => {
     if (isProcessing) {
@@ -59,6 +71,13 @@ export default function Recorder() {
         </>
       );
     }
+    if (errorState) {
+        return (
+            <>
+                <Sparkles className="mr-2 h-4 w-4" /> Try Again
+            </>
+        )
+    }
     return (
       <>
         <Sparkles className="mr-2 h-4 w-4" /> Start Evaluation Session
@@ -66,11 +85,30 @@ export default function Recorder() {
     );
   };
   
-  const handleButtonClick = () => {
-    if (isSuccess) {
-        setIsSuccess(false);
+  const getIcon = () => {
+    if (isProcessing) {
+        return <Loader2 className="h-24 w-24 animate-spin text-accent" />;
     }
-    handleStartSession();
+    if (isSuccess) {
+        return <CheckCircle className="h-24 w-24 text-green-500" />;
+    }
+    if (errorState) {
+        return <AlertCircle className="h-24 w-24 text-destructive" />;
+    }
+    return <Mic className="h-24 w-24 text-muted-foreground" />;
+  }
+
+  const getDescription = () => {
+    if (isProcessing) {
+        return "Please wait while the AI evaluates the session...";
+    }
+    if (isSuccess) {
+        return "Your session was submitted and analyzed successfully.";
+    }
+    if (errorState) {
+        return "An error occurred. Please try again.";
+    }
+    return "The AI will generate a report based on a sample lesson."
   }
 
   return (
@@ -83,17 +121,11 @@ export default function Recorder() {
       </CardHeader>
       <CardContent className="flex flex-col items-center justify-center space-y-8 p-10">
         <div className="relative h-48 w-48 flex items-center justify-center">
-            {isSuccess ? (
-                <CheckCircle className="h-24 w-24 text-green-500" />
-            ) : isProcessing ? (
-                <Loader2 className="h-24 w-24 animate-spin text-accent" />
-            ) : (
-                <Mic className="h-24 w-24 text-muted-foreground" />
-            )}
+            {getIcon()}
         </div>
 
         <p className="text-muted-foreground">
-            {isSuccess ? "Your session was submitted successfully for analysis." : "The AI will generate a report based on a sample lesson."}
+            {getDescription()}
         </p>
 
         <Button
