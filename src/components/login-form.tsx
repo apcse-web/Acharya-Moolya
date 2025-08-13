@@ -46,10 +46,12 @@ export default function LoginForm() {
         // A real app would have better role management.
         toast({
             title: 'Sign Up Successful',
-            description: 'You can now sign in.',
+            description: 'Please check your email to confirm your account, then you can sign in.',
         });
-        router.push('/teacher');
-        router.refresh();
+        // On successful sign up, we don't auto-login. The user must confirm and then sign in.
+        // We'll just clear the form here.
+        setEmail('');
+        setPassword('');
     }
     setIsLoading(false);
   };
