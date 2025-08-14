@@ -4,10 +4,13 @@ import type { Database } from './database.types';
 
 // These variables are now correctly sourced from .env for server-side use.
 const supabaseUrl = process.env.SUPABASE_URL!;
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY!;
+// IMPORTANT: We must use the service_role key for server-side writes
+// to bypass Row Level Security.
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 // This client is used for server-side operations where no user context is needed.
-export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey);
+// It uses the service_role key to ensure it has permissions to write.
+export const supabase = createClient<Database>(supabaseUrl, supabaseServiceKey);
 
 // Converts database row to application-facing Submission type
 const fromDatabaseRow = (row: any): Submission => ({
