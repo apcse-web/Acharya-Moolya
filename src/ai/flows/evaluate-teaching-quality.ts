@@ -12,9 +12,11 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const EvaluateTeachingQualityInputSchema = z.object({
-  audioTranscription: z
+  audioDataUri: z
     .string()
-    .describe('The transcription of the audio recording of the teaching session.'),
+    .describe(
+      "The audio recording of the teaching session, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+    ),
 });
 export type EvaluateTeachingQualityInput = z.infer<typeof EvaluateTeachingQualityInputSchema>;
 
@@ -43,6 +45,7 @@ const EvaluateTeachingQualityOutputSchema = z.object({
   overallAssessment: z.string().describe('A final, overall summary of the teaching quality.'),
   strengths: z.string().describe('A summary of the key strengths of the session.'),
   areasForImprovement: z.string().describe('A summary of the main areas that could be improved.'),
+  transcription: z.string().describe('A full transcription of the provided audio.'),
 });
 
 export type EvaluateTeachingQualityOutput = z.infer<typeof EvaluateTeachingQualityOutputSchema>;
@@ -57,9 +60,9 @@ const prompt = ai.definePrompt({
   name: 'evaluateTeachingQualityPrompt',
   input: {schema: EvaluateTeachingQualityInputSchema},
   output: {schema: EvaluateTeachingQualityOutputSchema},
-  prompt: `You are an AI assistant specializing in evaluating the quality of elementary school teaching based on audio transcriptions and a specific rubric.
+  prompt: `You are an AI assistant specializing in evaluating the quality of elementary school teaching based on audio recordings and a specific rubric.
 
-Your task is to analyze the provided transcription and provide a comprehensive evaluation. For each of the 9 elements below, you must provide a score from 1 to 5 and detailed, constructive feedback. The feedback should reference specific examples from the transcript if possible.
+Your first task is to accurately transcribe the provided audio recording. Then, using that transcription, you must analyze the content and provide a comprehensive evaluation. For each of the 9 elements below, you must provide a score from 1 to 5 and detailed, constructive feedback. The feedback should reference specific examples from the transcript.
 
 **Evaluation Rubric:**
 
@@ -115,10 +118,10 @@ Your task is to analyze the provided transcription and provide a comprehensive e
         *   9.2 The teacher promotes students’ interpersonal skills
         *   9.3 Students collaborate with one another through peer interaction
 
-After evaluating all 9 elements, provide an 'overallAssessment', a summary of 'strengths', and a summary of 'areasForImprovement'.
+After evaluating all 9 elements, provide an 'overallAssessment', a summary of 'strengths', a summary of 'areasForImprovement', and the full 'transcription' of the audio.
 
-Transcription:
-{{{audioTranscription}}}
+Audio for transcription and evaluation:
+{{media url=audioDataUri}}
 
 Provide a detailed and constructive report covering all the points above.
 `,
