@@ -1,8 +1,12 @@
 import type { Database } from './database.types';
 
-export interface EvaluationElement {
+export interface BehaviorEvaluation {
   score: number;
   feedback: string;
+}
+
+export interface EvaluationElement {
+  [behaviorId: string]: BehaviorEvaluation;
 }
 
 export interface EvaluationResult {

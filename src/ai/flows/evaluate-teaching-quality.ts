@@ -21,26 +21,63 @@ const EvaluateTeachingQualityInputSchema = z.object({
 export type EvaluateTeachingQualityInput = z.infer<typeof EvaluateTeachingQualityInputSchema>;
 
 
-const EvaluationElementSchema = z.object({
+const BehaviorEvaluationSchema = z.object({
     score: z.number().min(1).max(5).describe('A score from 1 to 5, where 1 is lowest and 5 is highest.'),
-    feedback: z.string().describe('Specific, constructive feedback for this element based on the observed behaviors.')
+    feedback: z.string().describe('Specific, constructive feedback for this behavior based on the observed actions in the transcript.')
 });
 
 const EvaluateTeachingQualityOutputSchema = z.object({
   classroomCulture: z.object({
-    supportiveLearningEnvironment: EvaluationElementSchema.describe('Evaluation of the supportive learning environment.'),
-    positiveBehavioralExpectations: EvaluationElementSchema.describe('Evaluation of positive behavioral expectations.'),
+    supportiveLearningEnvironment: z.object({
+        '1.1': BehaviorEvaluationSchema.describe('Behavior: The teacher treats all students respectfully'),
+        '1.2': BehaviorEvaluationSchema.describe('Behavior: The teacher uses positive language with students'),
+        '1.3': BehaviorEvaluationSchema.describe('Behavior: The teacher responds to students’ needs'),
+        '1.4': BehaviorEvaluationSchema.describe('Behavior: The teacher does not exhibit bias and challenges stereotypes in the classroom')
+    }).describe('Element: Supportive Learning Environment'),
+    positiveBehavioralExpectations: z.object({
+        '2.1': BehaviorEvaluationSchema.describe('Behavior: The teacher sets clear behavioral expectations for classroom activities'),
+        '2.2': BehaviorEvaluationSchema.describe('Behavior: The teacher acknowledges positive student behavior'),
+        '2.3': BehaviorEvaluationSchema.describe('Behavior: The teacher redirects misbehavior and focuses on the expected behavior, rather than the undesired behavior')
+    }).describe('Element: Positive Behavioral Expectations'),
   }),
   instruction: z.object({
-    lessonFacilitation: EvaluationElementSchema.describe('Evaluation of lesson facilitation.'),
-    checksForUnderstanding: EvaluationElementSchema.describe('Evaluation of checks for understanding.'),
-    feedback: EvaluationElementSchema.describe('Evaluation of the feedback provided to students.'),
-    criticalThinking: EvaluationElementSchema.describe('Evaluation of critical thinking promotion.'),
+    lessonFacilitation: z.object({
+        '3.1': BehaviorEvaluationSchema.describe('Behavior: The teacher explicitly articulates the objectives of the lesson and relates classroom activities to the objectives'),
+        '3.2': BehaviorEvaluationSchema.describe('Behavior: The teacher explains content using multiple forms of representation'),
+        '3.3': BehaviorEvaluationSchema.describe('Behavior: The teacher makes connections in the lesson that relate to other content knowledge or students’ daily lives'),
+        '3.4': BehaviorEvaluationSchema.describe('Behavior: The teacher models by enacting or thinking aloud')
+    }).describe('Element: Lesson Facilitation'),
+    checksForUnderstanding: z.object({
+        '4.1': BehaviorEvaluationSchema.describe('Behavior: The teacher uses questions, prompts or other strategies to determine students’ level of understanding'),
+        '4.2': BehaviorEvaluationSchema.describe('Behavior: The teacher monitors most students during independent/group work'),
+        '4.3': BehaviorEvaluationSchema.describe('Behavior: The teacher adjusts teaching to the level of students')
+    }).describe('Element: Checks for Understanding'),
+    feedback: z.object({
+        '5.1': BehaviorEvaluationSchema.describe('Behavior: The teacher provides specific comments or prompts that help clarify students’ misunderstandings'),
+        '5.2': BehaviorEvaluationSchema.describe('Behavior: The teacher provides specific comments or prompts that help identify students’ successes')
+    }).describe('Element: Feedback'),
+    criticalThinking: z.object({
+        '6.1': BehaviorEvaluationSchema.describe('Behavior: The teacher asks open-ended questions'),
+        '6.2': BehaviorEvaluationSchema.describe('Behavior: The teacher provides thinking tasks'),
+        '6.3': BehaviorEvaluationSchema.describe('Behavior: The students ask open-ended questions or perform thinking tasks')
+    }).describe('Element: Critical Thinking'),
   }),
   socioEmotionalSkills: z.object({
-    autonomy: EvaluationElementSchema.describe('Evaluation of student autonomy.'),
-    perseverance: EvaluationElementSchema.describe('Evaluation of student perseverance.'),
-    socialAndCollaborativeSkills: EvaluationElementSchema.describe('Evaluation of social and collaborative skills.'),
+    autonomy: z.object({
+        '7.1': BehaviorEvaluationSchema.describe('Behavior: The teacher provides students with choices'),
+        '7.2': BehaviorEvaluationSchema.describe('Behavior: The teacher provides students with opportunities to take on roles in the classroom'),
+        '7.3': BehaviorEvaluationSchema.describe('Behavior: The students volunteer to participate in the classroom')
+    }).describe('Element: Autonomy'),
+    perseverance: z.object({
+        '8.1': BehaviorEvaluationSchema.describe('Behavior: The teacher acknowledges students’ efforts'),
+        '8.2': BehaviorEvaluationSchema.describe('Behavior: The teacher has a positive attitude toward students’ challenges'),
+        '8.3': BehaviorEvaluationSchema.describe('Behavior: The teacher encourages goal setting')
+    }).describe('Element: Perseverance'),
+    socialAndCollaborativeSkills: z.object({
+        '9.1': BehaviorEvaluationSchema.describe('Behavior: The teacher promotes students’ collaboration through peer interaction'),
+        '9.2': BehaviorEvaluationSchema.describe('Behavior: The teacher promotes students’ interpersonal skills'),
+        '9.3': BehaviorEvaluationSchema.describe('Behavior: The students collaborate with one another through peer interaction')
+    }).describe('Element: Social & Collaborative Skills'),
   }),
   overallAssessment: z.string().describe('A final, overall summary of the teaching quality.'),
   strengths: z.string().describe('A summary of the key strengths of the session.'),
@@ -62,7 +99,7 @@ const prompt = ai.definePrompt({
   output: {schema: EvaluateTeachingQualityOutputSchema},
   prompt: `You are an AI assistant specializing in evaluating the quality of elementary school teaching based on audio recordings and a specific rubric.
 
-Your first task is to accurately transcribe the provided audio recording. Then, using that transcription, you must analyze the content and provide a comprehensive evaluation. For each of the 9 elements below, you must provide a score from 1 to 5 and detailed, constructive feedback. The feedback should reference specific examples from the transcript.
+Your first task is to accurately transcribe the provided audio recording. Then, using that transcription, you must analyze the content and provide a comprehensive evaluation. For EACH of the behaviors listed under the 9 elements below, you must provide a score from 1 to 5 and detailed, constructive feedback. The feedback should reference specific examples from the transcript.
 
 **Evaluation Rubric:**
 
@@ -118,7 +155,7 @@ Your first task is to accurately transcribe the provided audio recording. Then, 
         *   9.2 The teacher promotes students’ interpersonal skills
         *   9.3 Students collaborate with one another through peer interaction
 
-After evaluating all 9 elements, provide an 'overallAssessment', a summary of 'strengths', a summary of 'areasForImprovement', and the full 'transcription' of the audio.
+After evaluating all behaviors, provide an 'overallAssessment', a summary of 'strengths', a summary of 'areasForImprovement', and the full 'transcription' of the audio.
 
 Audio for transcription and evaluation:
 {{media url=audioDataUri}}

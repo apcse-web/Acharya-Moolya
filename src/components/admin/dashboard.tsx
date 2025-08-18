@@ -36,7 +36,7 @@ import {
   ResponsiveContainer,
 } from "recharts"
 
-import type { Submission, EvaluationResult, EvaluationElement } from '@/lib/types';
+import type { Submission, EvaluationResult, EvaluationElement, BehaviorEvaluation } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import ClientFormattedDate from './client-formatted-date';
 
@@ -138,17 +138,21 @@ const rubricDetails = {
     }
 }
 
-const ScoreDisplay = ({ score }: { score: number }) => (
-    <div className="flex items-center">
-        {[...Array(5)].map((_, i) => (
-            <Star
-                key={i}
-                className={`h-5 w-5 ${i < score ? 'text-amber-400 fill-amber-400' : 'text-gray-300'}`}
-            />
-        ))}
-        <span className="ml-2 font-bold text-lg">{score}/5</span>
-    </div>
-);
+const ScoreDisplay = ({ score, size = 'sm' }: { score: number, size?: 'sm' | 'md' }) => {
+    const starSize = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
+    const textSize = size === 'sm' ? 'text-sm' : 'text-lg';
+    return (
+        <div className="flex items-center">
+            {[...Array(5)].map((_, i) => (
+                <Star
+                    key={i}
+                    className={`${starSize} ${i < score ? 'text-amber-400 fill-amber-400' : 'text-gray-300'}`}
+                />
+            ))}
+            <span className={`ml-2 font-bold ${textSize}`}>{score.toFixed(1)}/5</span>
+        </div>
+    )
+};
 
 const EvaluationArea = ({ title, Icon, children }: { title: string, Icon: React.ElementType, children: React.ReactNode }) => (
     <Card>
@@ -158,50 +162,82 @@ const EvaluationArea = ({ title, Icon, children }: { title: string, Icon: React.
                 {title}
             </CardTitle>
         </CardHeader>
-        <CardContent>
-            <Accordion type="single" collapsible className="w-full">
-                {children}
-            </Accordion>
+        <CardContent className="space-y-4">
+            {children}
         </CardContent>
     </Card>
 )
 
-const EvaluationElementDisplay = ({ element, details }: { element: EvaluationElement, details: { title: string, behaviors: {id: string, text: string}[] } }) => (
-    <AccordionItem value={details.title}>
-        <AccordionTrigger>
-            <div className="flex justify-between items-center w-full pr-4">
-                <span className="font-semibold text-base">{details.title}</span>
-                <ScoreDisplay score={element.score} />
-            </div>
-        </AccordionTrigger>
-        <AccordionContent className="space-y-4">
-            <div>
-                <h4 className="font-semibold text-sm mb-2">Feedback:</h4>
-                <p className="text-sm text-muted-foreground">{element.feedback}</p>
-            </div>
-            <div>
-                <h4 className="font-semibold text-sm mb-2">Evaluated Behaviors:</h4>
-                <ul className="list-disc pl-5 space-y-1 text-xs text-muted-foreground">
-                    {details.behaviors.map(b => <li key={b.id}>{b.text}</li>)}
-                </ul>
-            </div>
-        </AccordionContent>
-    </AccordionItem>
-)
+const EvaluationElementDisplay = ({ elementData, details }: { elementData: EvaluationElement, details: { title: string, behaviors: {id: string, text: string}[] } }) => {
+    const averageScore = useMemo(() => {
+        if (!elementData) return 0;
+        const scores = Object.values(elementData).map(b => b.score);
+        return scores.reduce((acc, score) => acc + score, 0) / scores.length;
+    }, [elementData]);
+    
+    return (
+        <Accordion type="single" collapsible className="w-full border rounded-lg">
+            <AccordionItem value={details.title} className="border-b-0">
+                <AccordionTrigger className="p-4 hover:no-underline">
+                    <div className="flex justify-between items-center w-full">
+                        <span className="font-semibold text-base text-left">{details.title}</span>
+                        <ScoreDisplay score={averageScore} size="md" />
+                    </div>
+                </AccordionTrigger>
+                <AccordionContent className="p-0">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-[60%]">Behavior</TableHead>
+                                <TableHead className="text-center">Score</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {details.behaviors.map(behavior => {
+                                const evaluation = elementData?.[behavior.id];
+                                if (!evaluation) return null;
+                                return (
+                                    <React.Fragment key={behavior.id}>
+                                        <TableRow>
+                                            <TableCell className="font-medium">{behavior.id} {behavior.text}</TableCell>
+                                            <TableCell className="text-center w-[120px]"><ScoreDisplay score={evaluation.score} /></TableCell>
+                                        </TableRow>
+                                        <TableRow>
+                                            <TableCell colSpan={2} className="py-2 px-6 bg-secondary/50">
+                                                <p className="text-xs text-muted-foreground italic">Feedback: {evaluation.feedback}</p>
+                                            </TableCell>
+                                        </TableRow>
+                                    </React.Fragment>
+                                )
+                            })}
+                        </TableBody>
+                    </Table>
+                </AccordionContent>
+            </AccordionItem>
+        </Accordion>
+    )
+};
+
+const getElementAverage = (element?: EvaluationElement) => {
+    if (!element) return 0;
+    const scores = Object.values(element).map(b => b.score);
+    if (scores.length === 0) return 0;
+    return scores.reduce((acc, score) => acc + score, 0) / scores.length;
+}
 
 const EvaluationReportChart = ({ evaluation }: { evaluation: EvaluationResult }) => {
     const chartData = useMemo(() => {
         if (!evaluation || !evaluation.classroomCulture || !evaluation.instruction || !evaluation.socioEmotionalSkills) return [];
         return [
-            { subject: "Supportive Env.", score: evaluation.classroomCulture.supportiveLearningEnvironment.score, fullMark: 5 },
-            { subject: "Behavior Exp.", score: evaluation.classroomCulture.positiveBehavioralExpectations.score, fullMark: 5 },
-            { subject: "Facilitation", score: evaluation.instruction.lessonFacilitation.score, fullMark: 5 },
-            { subject: "Understanding", score: evaluation.instruction.checksForUnderstanding.score, fullMark: 5 },
-            { subject: "Feedback", score: evaluation.instruction.feedback.score, fullMark: 5 },
-            { subject: "Crit. Thinking", score: evaluation.instruction.criticalThinking.score, fullMark: 5 },
-            { subject: "Autonomy", score: evaluation.socioEmotionalSkills.autonomy.score, fullMark: 5 },
-            { subject: "Perseverance", score: evaluation.socioEmotionalSkills.perseverance.score, fullMark: 5 },
-            { subject: "Collaboration", score: evaluation.socioEmotionalSkills.socialAndCollaborativeSkills.score, fullMark: 5 },
+            { subject: "Supportive Env.", score: getElementAverage(evaluation.classroomCulture.supportiveLearningEnvironment), fullMark: 5 },
+            { subject: "Behavior Exp.", score: getElementAverage(evaluation.classroomCulture.positiveBehavioralExpectations), fullMark: 5 },
+            { subject: "Facilitation", score: getElementAverage(evaluation.instruction.lessonFacilitation), fullMark: 5 },
+            { subject: "Understanding", score: getElementAverage(evaluation.instruction.checksForUnderstanding), fullMark: 5 },
+            { subject: "Feedback", score: getElementAverage(evaluation.instruction.feedback), fullMark: 5 },
+            { subject: "Crit. Thinking", score: getElementAverage(evaluation.instruction.criticalThinking), fullMark: 5 },
+            { subject: "Autonomy", score: getElementAverage(evaluation.socioEmotionalSkills.autonomy), fullMark: 5 },
+            { subject: "Perseverance", score: getElementAverage(evaluation.socioEmotionalSkills.perseverance), fullMark: 5 },
+            { subject: "Collaboration", score: getElementAverage(evaluation.socioEmotionalSkills.socialAndCollaborativeSkills), fullMark: 5 },
         ]
     }, [evaluation]);
 
@@ -260,26 +296,24 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
   const handleDownloadCsv = () => {
     const headers = [
       "Submission ID", "Teacher ID", "Submitted At", "Status",
-      // Add headers for each behavior
       ...Object.values(rubricDetails).flatMap(area => 
         Object.values(area.elements).flatMap(element => 
-            element.behaviors.map(behavior => `${element.id}.${element.title} - ${behavior.id} ${behavior.text}`.replace(/,/g, ''))
+            element.behaviors.map(behavior => `${element.id}.${behavior.id} ${behavior.text.replace(/,/g, '')} Score`)
         )
       )
     ];
 
     const rows = submissions.map(s => {
       const evaluationData: (string | number)[] = [];
-       // This is a placeholder for behavior-level scoring if it were available
-       // Currently, we only have element-level scores. We'll put the element score for each behavior.
        Object.values(rubricDetails).forEach(area => {
+        const areaKey = Object.keys(rubricDetails).find(key => rubricDetails[key as keyof typeof rubricDetails].title === area.title) as keyof EvaluationResult;
+        
         Object.values(area.elements).forEach(element => {
-            const areaKey = Object.keys(rubricDetails).find(key => rubricDetails[key as keyof typeof rubricDetails].title === area.title) as keyof EvaluationResult;
             const elementKey = Object.keys(area.elements).find(key => area.elements[key as keyof typeof area.elements].title === element.title) as keyof EvaluationResult[keyof EvaluationResult];
             
-            element.behaviors.forEach(() => {
-                const score = s.evaluation?.[areaKey]?.[elementKey as keyof object]?.score ?? '';
-                evaluationData.push(score);
+            element.behaviors.forEach(behavior => {
+                const behaviorEval = s.evaluation?.[areaKey]?.[elementKey as keyof object]?.[behavior.id as keyof object] as BehaviorEvaluation | undefined;
+                evaluationData.push(behaviorEval?.score ?? '');
             });
         });
     });
@@ -381,23 +415,23 @@ export default function AdminDashboard({ initialSubmissions }: AdminDashboardPro
                                         </CardContent>
                                     </Card>
                                     
-                                    <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                                    <div className="space-y-6">
                                         <EvaluationArea title={rubricDetails.classroomCulture.title} Icon={rubricDetails.classroomCulture.icon}>
-                                            <EvaluationElementDisplay element={submission.evaluation.classroomCulture.supportiveLearningEnvironment} details={rubricDetails.classroomCulture.elements.supportiveLearningEnvironment} />
-                                            <EvaluationElementDisplay element={submission.evaluation.classroomCulture.positiveBehavioralExpectations} details={rubricDetails.classroomCulture.elements.positiveBehavioralExpectations} />
+                                            <EvaluationElementDisplay elementData={submission.evaluation.classroomCulture.supportiveLearningEnvironment} details={rubricDetails.classroomCulture.elements.supportiveLearningEnvironment} />
+                                            <EvaluationElementDisplay elementData={submission.evaluation.classroomCulture.positiveBehavioralExpectations} details={rubricDetails.classroomCulture.elements.positiveBehavioralExpectations} />
                                         </EvaluationArea>
 
                                         <EvaluationArea title={rubricDetails.instruction.title} Icon={rubricDetails.instruction.icon}>
-                                            <EvaluationElementDisplay element={submission.evaluation.instruction.lessonFacilitation} details={rubricDetails.instruction.elements.lessonFacilitation} />
-                                            <EvaluationElementDisplay element={submission.evaluation.instruction.checksForUnderstanding} details={rubricDetails.instruction.elements.checksForUnderstanding} />
-                                            <EvaluationElementDisplay element={submission.evaluation.instruction.feedback} details={rubricDetails.instruction.elements.feedback} />
-                                            <EvaluationElementDisplay element={submission.evaluation.instruction.criticalThinking} details={rubricDetails.instruction.elements.criticalThinking} />
+                                            <EvaluationElementDisplay elementData={submission.evaluation.instruction.lessonFacilitation} details={rubricDetails.instruction.elements.lessonFacilitation} />
+                                            <EvaluationElementDisplay elementData={submission.evaluation.instruction.checksForUnderstanding} details={rubricDetails.instruction.elements.checksForUnderstanding} />
+                                            <EvaluationElementDisplay elementData={submission.evaluation.instruction.feedback} details={rubricDetails.instruction.elements.feedback} />
+                                            <EvaluationElementDisplay elementData={submission.evaluation.instruction.criticalThinking} details={rubricDetails.instruction.elements.criticalThinking} />
                                         </EvaluationArea>
 
                                         <EvaluationArea title={rubricDetails.socioEmotionalSkills.title} Icon={rubricDetails.socioEmotionalSkills.icon}>
-                                            <EvaluationElementDisplay element={submission.evaluation.socioEmotionalSkills.autonomy} details={rubricDetails.socioEmotionalSkills.elements.autonomy} />
-                                            <EvaluationElementDisplay element={submission.evaluation.socioEmotionalSkills.perseverance} details={rubricDetails.socioEmotionalSkills.elements.perseverance} />
-                                            <EvaluationElementDisplay element={submission.evaluation.socioEmotionalSkills.socialAndCollaborativeSkills} details={rubricDetails.socioEmotionalSkills.elements.socialAndCollaborativeSkills} />
+                                            <EvaluationElementDisplay elementData={submission.evaluation.socioEmotionalSkills.autonomy} details={rubricDetails.socioEmotionalSkills.elements.autonomy} />
+                                            <EvaluationElementDisplay elementData={submission.evaluation.socioEmotionalSkills.perseverance} details={rubricDetails.socioEmotionalSkills.elements.perseverance} />
+                                            <EvaluationElementDisplay elementData={submission.evaluation.socioEmotionalSkills.socialAndCollaborativeSkills} details={rubricDetails.socioEmotionalSkills.elements.socialAndCollaborativeSkills} />
                                         </EvaluationArea>
                                     </div>
                                     </>
