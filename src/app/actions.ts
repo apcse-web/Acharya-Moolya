@@ -11,12 +11,12 @@ export async function uploadAudioAndCreateSubmissionAction(teacherId: string, au
     // Step 1: Upload audio to Supabase Storage
     console.log('Step 1: Uploading audio...');
     const audioBuffer = Buffer.from(audioDataUri.split(',')[1], 'base64');
-    const filePath = `audio_${teacherId}_${Date.now()}.opus`;
+    const filePath = `audio_${teacherId}_${Date.now()}.webm`;
     
     const { error: uploadError } = await supabase.storage
       .from('audio-submissions')
       .upload(filePath, audioBuffer, {
-        contentType: 'audio/opus',
+        contentType: 'audio/webm',
         upsert: false,
       });
 

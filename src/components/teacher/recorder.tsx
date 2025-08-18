@@ -77,7 +77,7 @@ export default function Recorder() {
       };
 
       mediaRecorderRef.current.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/opus' });
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
         
         // Convert Blob to Base64 Data URI
         const reader = new FileReader();
