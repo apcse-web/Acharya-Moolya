@@ -8,9 +8,19 @@ import { evaluateTeachingQuality } from '@/ai/flows/evaluate-teaching-quality';
 export async function uploadAudioAndCreateSubmissionAction(teacherId: string, audioDataUri: string) {
   let submissionId: string | null = null;
   try {
-    // Step 1: Upload audio to Supabase Storage
-    console.log('Step 1: Uploading audio...');
-    const audioBuffer = Buffer.from(audioDataUri.split(',')[1], 'base64');
+    // Step 1: Validate the audio data URI
+    console.log('Step 1: Validating audio data...');
+    const parts = audioDataUri.split(',');
+    if (parts.length !== 2 || !parts[0].includes('data:audio/') || !parts[0].includes(';base64') || !parts[1]) {
+      throw new Error('Invalid or empty audio data received from recorder.');
+    }
+    const base64Data = parts[1];
+    const mimeType = parts[0].split(':')[1].split(';')[0];
+    console.log(`Audio validated. MIME type: ${mimeType}`);
+
+    // Step 2: Upload audio to Supabase Storage
+    console.log('Step 2: Uploading audio...');
+    const audioBuffer = Buffer.from(base64Data, 'base64');
     const filePath = `audio_${teacherId}_${Date.now()}.webm`;
     
     const { error: uploadError } = await supabase.storage
@@ -31,8 +41,8 @@ export async function uploadAudioAndCreateSubmissionAction(teacherId: string, au
       .from('audio-submissions')
       .getPublicUrl(filePath);
 
-    // Step 2: Add initial submission record
-    console.log('Step 2: Adding submission to database...');
+    // Step 3: Add initial submission record
+    console.log('Step 3: Adding submission to database...');
     const newSubmission = await addSubmission({
       teacherId,
       audioUrl: publicUrl,
@@ -40,14 +50,14 @@ export async function uploadAudioAndCreateSubmissionAction(teacherId: string, au
     submissionId = newSubmission.id;
     console.log(`Submission ${submissionId} created.`);
 
-    // Step 3: Update status to 'Processing'
+    // Step 4: Update status to 'Processing'
     console.log(`Updating status to 'Processing' for ${submissionId}...`);
     await updateSubmission(submissionId, { status: 'Processing' });
     revalidatePath('/admin');
     revalidatePath('/teacher');
     console.log(`Status for ${submissionId} updated to Processing.`);
 
-    // Step 4: Call the AI for transcription and evaluation
+    // Step 5: Call the AI for transcription and evaluation
     console.log(`Evaluating teaching quality for ${submissionId}...`);
     const evaluationResult = await evaluateTeachingQuality({
       audioDataUri: audioDataUri,
@@ -56,7 +66,7 @@ export async function uploadAudioAndCreateSubmissionAction(teacherId: string, au
 
     const { transcription, ...evaluation } = evaluationResult;
 
-    // Step 5: Update submission with evaluation, transcription, and 'Evaluated' status
+    // Step 6: Update submission with evaluation, transcription, and 'Evaluated' status
     await updateSubmission(submissionId, { 
       evaluation, 
       transcription: transcription,
