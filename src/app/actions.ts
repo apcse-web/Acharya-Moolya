@@ -10,9 +10,12 @@ export async function uploadAudioAndCreateSubmissionAction(teacherId: string, au
   try {
     // Step 1: Validate the audio data URI
     console.log('Step 1: Validating audio data...');
-    const parts = audioDataUri.split(',');
-    if (parts.length !== 2 || !parts[0].includes('data:audio/') || !parts[0].includes(';base64') || !parts[1]) {
+    if (!audioDataUri || !audioDataUri.startsWith('data:audio/') || !audioDataUri.includes(';base64,')) {
       throw new Error('Invalid or empty audio data received from recorder.');
+    }
+    const parts = audioDataUri.split(',');
+    if (parts.length !== 2 || !parts[1]) {
+      throw new Error('Invalid or empty audio data payload.');
     }
     const base64Data = parts[1];
     const mimeType = parts[0].split(':')[1].split(';')[0];
