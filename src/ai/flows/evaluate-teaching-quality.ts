@@ -12,8 +12,11 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
 const EvaluateTeachingQualityInputSchema = z.object({
-  mimeType: z.string().describe("The MIME type of the audio, e.g., 'audio/wav'."),
-  audioBase64: z.string().describe("The base64-encoded audio data."),
+  audioDataUri: z
+    .string()
+    .describe(
+      "A data URI of the audio recording. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+    ),
 });
 export type EvaluateTeachingQualityInput = z.infer<typeof EvaluateTeachingQualityInputSchema>;
 
@@ -103,12 +106,7 @@ const prompt = ai.definePrompt({
   name: 'evaluateTeachingQualityPrompt',
   input: { schema: EvaluateTeachingQualityInputSchema },
   output: { schema: EvaluateTeachingQualityOutputSchema },
-  prompt: ({ mimeType, audioBase64 }) => [
-    {
-      role: 'user',
-      parts: [
-        {
-          text: `You are an AI assistant specializing in evaluating the quality of elementary school teaching based on audio recordings and a specific rubric.
+  prompt: `You are an AI assistant specializing in evaluating the quality of elementary school teaching based on audio recordings and a specific rubric.
 
 Your first task is to accurately transcribe the provided audio recording. Then, using that transcription, you must analyze the content and provide a comprehensive evaluation. For EACH of the behaviors listed under the 9 elements below, you must provide a score from 1 to 5 and detailed, constructive feedback. The feedback should reference specific examples from the transcript.
 
@@ -160,17 +158,9 @@ Your first task is to accurately transcribe the provided audio recording. Then, 
     *   9.3 The students collaborate with one another through peer interaction
 
 After evaluating all behaviors, provide an 'overallAssessment', a summary of 'strengths', a summary of 'areasForImprovement', and the full 'transcription' of the audio.
-`,
-        },
-        {
-          inlineData: {
-            mimeType,
-            data: audioBase64,
-          },
-        },
-      ],
-    },
-  ],
+
+Audio for transcription and evaluation:
+{{media url=audioDataUri}}`,
 });
 
 const evaluateTeachingQualityFlow = ai.defineFlow(
@@ -184,3 +174,5 @@ const evaluateTeachingQualityFlow = ai.defineFlow(
     return output!;
   }
 );
+
+    

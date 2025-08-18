@@ -63,8 +63,7 @@ export async function uploadAudioAndCreateSubmissionAction(teacherId: string, au
     // Step 5: Call the AI for transcription and evaluation
     console.log(`Evaluating teaching quality for ${submissionId}...`);
     const evaluationResult = await evaluateTeachingQuality({
-      mimeType: mimeType,
-      audioBase64: base64Data,
+      audioDataUri: audioDataUri,
     });
     console.log(`Evaluation received for ${submissionId}.`);
 
@@ -103,3 +102,5 @@ export async function uploadAudioAndCreateSubmissionAction(teacherId: string, au
     return { success: false, error: `Submission failed: ${errorMessage}` };
   }
 }
+
+    
