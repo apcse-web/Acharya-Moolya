@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import {
@@ -172,6 +172,7 @@ const EvaluationElementDisplay = ({ elementData, details }: { elementData: Evalu
     const averageScore = useMemo(() => {
         if (!elementData) return 0;
         const scores = Object.values(elementData).map(b => b.score);
+        if (scores.length === 0) return 0;
         return scores.reduce((acc, score) => acc + score, 0) / scores.length;
     }, [elementData]);
     
