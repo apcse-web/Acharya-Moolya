@@ -22,7 +22,7 @@ export type EvaluateTeachingQualityInput = z.infer<typeof EvaluateTeachingQualit
 
 
 const BehaviorEvaluationSchema = z.object({
-    score: z.number().min(1).max(5).describe('A score from 1 to 5, where 1 is lowest and 5 is highest.'),
+    score: z.number().min(0).max(5).describe('A score from 1 to 5, where 1 is lowest and 5 is highest. A score of 0 indicates the behavior could not be assessed from the audio.'),
     feedback: z.string().describe('Specific, constructive feedback for this behavior based on the observed actions in the transcript.')
 });
 
@@ -100,6 +100,8 @@ const prompt = ai.definePrompt({
   prompt: `You are an AI assistant specializing in evaluating the quality of elementary school teaching based on audio recordings and a specific rubric.
 
 Your first task is to accurately transcribe the provided audio recording. Then, using that transcription, you must analyze the content and provide a comprehensive evaluation. For EACH of the behaviors listed under the 9 elements below, you must provide a score from 1 to 5 and detailed, constructive feedback. The feedback should reference specific examples from the transcript.
+
+**CRITICAL SCORING INSTRUCTION:** If a behavior cannot be observed or assessed from the audio, you **must** assign a score of 0 and explain why in the feedback. For all other observable behaviors, score between 1 (lowest) and 5 (highest).
 
 **Evaluation Rubric:**
 

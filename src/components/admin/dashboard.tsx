@@ -141,6 +141,11 @@ const rubricDetails = {
 const ScoreDisplay = ({ score, size = 'sm' }: { score: number, size?: 'sm' | 'md' }) => {
     const starSize = size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
     const textSize = size === 'sm' ? 'text-sm' : 'text-lg';
+
+    if (score === 0) {
+        return <span className={`font-bold ${textSize}`}>N/A</span>
+    }
+
     return (
         <div className="flex items-center">
             {[...Array(5)].map((_, i) => (
@@ -171,7 +176,8 @@ const EvaluationArea = ({ title, Icon, children }: { title: string, Icon: React.
 const EvaluationElementDisplay = ({ elementData, details }: { elementData: EvaluationElement, details: { title: string, behaviors: {id: string, text: string}[] } }) => {
     const averageScore = useMemo(() => {
         if (!elementData) return 0;
-        const scores = Object.values(elementData).map(b => b.score);
+        // Filter out scores of 0 (N/A) before calculating the average
+        const scores = Object.values(elementData).map(b => b.score).filter(score => score > 0);
         if (scores.length === 0) return 0;
         return scores.reduce((acc, score) => acc + score, 0) / scores.length;
     }, [elementData]);
@@ -221,7 +227,8 @@ const EvaluationElementDisplay = ({ elementData, details }: { elementData: Evalu
 
 const getElementAverage = (element?: EvaluationElement) => {
     if (!element) return 0;
-    const scores = Object.values(element).map(b => b.score);
+    // Filter out scores of 0 (N/A) before calculating the average
+    const scores = Object.values(element).map(b => b.score).filter(score => score > 0);
     if (scores.length === 0) return 0;
     return scores.reduce((acc, score) => acc + score, 0) / scores.length;
 }
