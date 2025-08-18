@@ -9,6 +9,7 @@
  */
 
 import {ai} from '@/ai/genkit';
+import { googleAI } from '@genkit-ai/googleai';
 import {z} from 'genkit';
 
 const EvaluateTeachingQualityInputSchema = z.object({
@@ -95,6 +96,7 @@ export async function evaluateTeachingQuality(
 
 const prompt = ai.definePrompt({
   name: 'evaluateTeachingQualityPrompt',
+  model: googleAI('gemini-1.5-pro-latest'),
   input: {schema: EvaluateTeachingQualityInputSchema},
   output: {schema: EvaluateTeachingQualityOutputSchema},
   prompt: `You are an AI assistant specializing in evaluating the quality of elementary school teaching based on audio recordings and a specific rubric.
